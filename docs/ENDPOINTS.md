@@ -12,7 +12,7 @@ Jami: **23** endpoint. «konvert» — `{period, compare, filials, generated_at,
 | Umumiy | `GET /api/owner/overview/v2/` | `period` `date_from` `date_to` `compare` `filial` | konvert | [GET_overview__v2.json](api-samples/GET_overview__v2.json) | B-11 |
 | Filiallar | `GET /api/owner/structure/` | — | oddiy | [GET_structure.json](api-samples/GET_structure.json) | v2 §2.1 |
 | Filiallar | `GET /api/owner/structure/audit/` | `limit=50` | oddiy | [GET_structure__audit.json](api-samples/GET_structure__audit.json) | v2 §2.8 |
-| Filiallar | `GET /api/owner/structure/sklad-grants/:id/` | — | oddiy | [GET_structure__sklad-grants__id.json](api-samples/GET_structure__sklad-grants__id.json) | v2 §2.9 |
+| Filiallar | `GET /api/owner/structure/products/` | (`tracked=true` · `tracked=false` · `tracked=true` `filial=none`) | oddiy | [GET_structure__products.json](api-samples/GET_structure__products.json) | hujjat 142 §2.1 — mahsulot nazorati; `filial=<id>` yoki `none`, `q` |
 | Filiallar | `GET /api/owner/structure/permissions/` | — | oddiy | [GET_structure__permissions.json](api-samples/GET_structure__permissions.json) | B-4 |
 | Filiallar | `GET /api/owner/structure/filials/:id/seats/` | — | oddiy | [GET_structure__filials__id__seats.json](api-samples/GET_structure__filials__id__seats.json) | B-5; `q` — qidiruv |
 | Filiallar | `GET /api/owner/filials/performance/` | `period` `date_from` `date_to` `compare` `filial` | konvert | [GET_filials__performance.json](api-samples/GET_filials__performance.json) | B-6 |

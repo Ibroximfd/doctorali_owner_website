@@ -193,15 +193,6 @@ describe("owner structure contract (backend v2 §2)", () => {
     expect(audit[0]?.action).toBe("structure.role.permissions");
     expect(auditFor(audit, 2, "chief_operator").length).toBeGreaterThan(0);
   });
-
-  it("gives a product to one filial only — grant_conflict names the other filial", () => {
-    const conflict = mockSend("PUT", "structure/sklad-grants/2/", { item_ids: [11] });
-    expect(conflict).toMatchObject({ status: 409, json: { code: "grant_conflict", fields: { filial: 1 } } });
-    expect(mockSend("PUT", "structure/sklad-grants/2/", { item_ids: [15, 18] })).toMatchObject({
-      status: 200,
-      json: { granted: [18], revoked: [] },
-    });
-  });
 });
 
 describe("filials rules", () => {

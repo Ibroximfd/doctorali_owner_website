@@ -5,25 +5,12 @@ import { resetSklad } from "@/shared/testing/fixtures/sklad-state";
 import { resetStructure } from "@/shared/testing/fixtures/structure-v2";
 import { mockGet, mockSend } from "@/shared/testing/mock-api";
 
-import {
-  chiefNames,
-  grantOwners,
-  isGrantBlocked,
-  isTrackingError,
-  lowCount,
-  pageRange,
-  skladByRegion,
-  skladSummary,
-  stockRows,
-} from "./warehouse.rules";
+import { chiefNames, lowCount, pageRange, skladByRegion, skladSummary, stockRows } from "./warehouse.rules";
 import {
   ACTOR_KINDS,
   actorKindParam,
   actorNameError,
   documentSchema,
-  grantsResultSchema,
-  grantsSchema,
-  itemsSchema,
   ledgerSchema,
   ledgerSummarySchema,
   overviewSchema,
@@ -163,24 +150,6 @@ describe("warehouse rules", () => {
     );
   });
 
-  it("maps products to the filial they are granted to", () => {
-    const grants = [1, 2, 3].map((id) => parseJson(grantsSchema, mockGet(`structure/sklad-grants/${id}/`)));
-    const owners = grantOwners(grants);
-    expect(owners.get(11)).toBe(1);
-    expect(owners.get(15)).toBe(2);
-    expect(owners.has(18)).toBe(false);
-  });
-
-  it("PUT dopusk javobi `item_ids` siz ham o'qiladi (jonli server shakli)", () => {
-    // 2026-11-02 jonli: {filial_id, granted, revoked} — `item_ids` yo'q edi va
-    // saqlangan dopusk «saqlanmadi» deb ko'rinardi.
-    expect(parseJson(grantsResultSchema, { filial_id: 3, granted: [14], revoked: [] })).toMatchObject({
-      filialId: 3,
-      granted: [14],
-      revoked: [],
-    });
-  });
-
   it("computes the page range", () => {
     expect(pageRange(2, 20, 45)).toEqual({ from: 21, to: 40, pages: 3 });
     expect(pageRange(1, 20, 0)).toEqual({ from: 0, to: 0, pages: 1 });
@@ -264,38 +233,5 @@ describe("sklad v2 answers (B-23, item.image)", () => {
     expect(lowCount(rows)).toBe(0);
     expect(skladSummary({ regions: ["fargona"] }, undefined, cells).lowItems).toBe(1);
     expect(skladSummary({ regions: ["andijon"] }, undefined, undefined).lowItems).toBeNull();
-  });
-});
-
-describe("stock tracking and grants (TZ 18 §15–§16)", () => {
-  const base = { id: 18, name: "Prostavit" };
-
-  it("reads stock_tracking; a missing or odd value is unknown (null), not false", () => {
-    const [on, off, missing, odd] = itemsSchema.parse([
-      { ...base, stock_tracking: true },
-      { ...base, stock_tracking: false },
-      base,
-      { ...base, stock_tracking: "yes" },
-    ]);
-    expect([on?.stock_tracking, off?.stock_tracking, missing?.stock_tracking, odd?.stock_tracking]).toEqual([
-      true,
-      false,
-      null,
-      null,
-    ]);
-  });
-
-  it("blocks giving only an explicitly untracked, unassigned product", () => {
-    expect(isGrantBlocked({ stockTracking: false }, null)).toBe(true);
-    expect(isGrantBlocked({ stockTracking: false }, 2)).toBe(false);
-    expect(isGrantBlocked({ stockTracking: null }, null)).toBe(false);
-    expect(isGrantBlocked({ stockTracking: true }, null)).toBe(false);
-  });
-
-  it("recognises both tracking refusal codes", () => {
-    expect(isTrackingError("tracking_required_for_grant")).toBe(true);
-    expect(isTrackingError("tracking_off")).toBe(true);
-    expect(isTrackingError("grant_conflict")).toBe(false);
-    expect(isTrackingError(undefined)).toBe(false);
   });
 });

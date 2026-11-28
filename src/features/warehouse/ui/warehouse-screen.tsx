@@ -24,8 +24,8 @@ import {
 } from "../hooks/use-warehouse";
 import { lowCount, stockRows, type StockRow } from "../model/warehouse.rules";
 import type { Sklad, StockCell } from "../model/warehouse.schema";
-import { GrantsCard } from "./grants-card";
 import { HistoryCard } from "./history-card";
+import { ProductsCard } from "./products-card";
 import { SkladMapCard } from "./sklad-map-card";
 import { SkladsCard } from "./sklads-card";
 
@@ -34,7 +34,8 @@ const ALL = "all";
 /**
  * «Sklad» (tuzilma v2 §2.10, §12.5): Owner skladni logist bilan BIR XIL API dan faqat KO'RADI —
  * hamma sklad, hamma mahsulot, qoldiq va harakatlar tarixi (egasining qarori: Owner skladga
- * yozmaydi). Owner faqat mahsulot dopuskini filialga beradi — `owner/structure/sklad-grants/`.
+ * yozmaydi). Owner faqat mahsulot nazoratini boshqaradi (hujjat 142): nazoratni yoqadi/o'chiradi va
+ * mahsulotni filialga beradi — `owner/structure/products/`.
  */
 export const WarehouseScreen = () => {
   const t = useTranslations("warehouse");
@@ -89,7 +90,7 @@ export const WarehouseScreen = () => {
           </CardBody>
         </Card>
 
-        <GrantsCard className={span.c7} />
+        <ProductsCard className={span.c7} />
 
         <HistoryCard className={span.full} />
       </Grid>

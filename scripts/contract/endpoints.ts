@@ -37,9 +37,9 @@ import {
 } from "@/features/ratings/model/ratings.schema";
 import { sessionsResponseSchema } from "@/features/settings/model/settings.schema";
 import { salesOperatorsSchema } from "@/features/staff/model/sales-operators";
+import { productsSchema } from "@/features/warehouse/model/products.schema";
 import {
   documentSchema,
-  grantsSchema,
   itemsSchema,
   ledgerSchema,
   ledgerSummarySchema,
@@ -140,12 +140,12 @@ export const CONTRACT_ENDPOINTS: readonly ContractEndpoint[] = [
   },
   {
     section: "Filiallar",
-    path: "structure/sklad-grants/:id/",
+    path: "structure/products/",
     shape: "plain",
     scoped: false,
-    schema: grantsSchema,
-    note: "v2 §2.9",
-    idSource: { path: "structure/", query: {}, pick: firstId() },
+    schema: productsSchema,
+    variants: [{}, { tracked: "true" }, { tracked: "false" }, { tracked: "true", filial: "none" }],
+    note: "hujjat 142 §2.1 — mahsulot nazorati; `filial=<id>` yoki `none`, `q`",
   },
   {
     section: "Filiallar",

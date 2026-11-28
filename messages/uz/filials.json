@@ -218,6 +218,11 @@
         },
         "sklad_grants": {
           "set": "Sklad dopuski o'zgardi"
+        },
+        "products": {
+          "tracking_on": "Mahsulot nazorati yoqildi",
+          "tracking_off": "Mahsulot nazorati o'chirildi",
+          "filial": "Mahsulot filiali o'zgardi"
         }
       }
     }

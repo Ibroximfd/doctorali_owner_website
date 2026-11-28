@@ -1,22 +1,13 @@
 "use client";
 
-import {
-  keepPreviousData,
-  skipToken,
-  useMutation,
-  useQueries,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { keepPreviousData, skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { parseAsInteger, parseAsString, useQueryState, useQueryStates } from "nuqs";
 
 import { useScope } from "@/shared/hooks/use-scope";
 import { scopeRange, tashkentDate } from "@/shared/lib/scope";
-import { useMetaQuery } from "@/shared/meta/use-meta-query";
 
 import {
   loadDocument,
-  loadFilialGrants,
   loadItems,
   loadLedger,
   loadLedgerSummary,
@@ -24,7 +15,6 @@ import {
   loadSklad,
   loadSklads,
   loadStock,
-  putFilialGrants,
   type LedgerFilters,
 } from "../api/warehouse.api";
 
@@ -38,7 +28,9 @@ export const warehouseKeys = {
   summary: (from: string, to: string) => [...warehouseKeys.all, "summary", from, to] as const,
   ledger: (filters: LedgerFilters) => [...warehouseKeys.all, "ledger", filters] as const,
   document: (id: number | null) => [...warehouseKeys.all, "document", id] as const,
-  grants: (filialId: number) => [...warehouseKeys.all, "grants", filialId] as const,
+  /** Mahsulot nazorati (hujjat 142) — so'rov parametrlari kalitda. */
+  products: (query: Readonly<Record<string, string | undefined>>) =>
+    [...warehouseKeys.all, "products", query] as const,
 };
 
 /** Qoldiq — hozirgi holat, daqiqada bir yangilanadi (sklad doskasi keshi 30 s — TZ 18 §6.1). Owner faqat o'qiydi. */
@@ -61,7 +53,7 @@ export const useSkladQuery = (id: number | null) => {
 };
 export const useItemsQuery = () =>
   useQuery({ queryKey: warehouseKeys.items(), queryFn: loadItems, staleTime: DICTIONARY_MS });
-/** Mahsulot rasmlari `items/` dan (id → rasm) — qoldiq, tarix va dopusk qatorlari uchun. */
+/** Mahsulot rasmlari `items/` dan (id → rasm) — qoldiq, tarix va nazorat qatorlari uchun. */
 export const useItemImages = (): ((id: number) => string | null) => {
   const items = useItemsQuery().data;
   return (id) => items?.find((item) => item.id === id)?.image ?? null;
@@ -95,62 +87,6 @@ export const useLedgerSummaryQuery = () => {
 
 /** Tanlangan sklad URL da (`?sklad=3`); bo'sh — hammasi. */
 export const useSelectedSklad = () => useQueryState("sklad", parseAsInteger);
-
-/* ---------- mahsulot dopuski ---------- */
-
-/** Har filial dopuski alohida so'raladi (`sklad-grants/{filial}`) — filiallar `meta/` dan. */
-export const useGrantsQueries = () => {
-  const filials = useMetaQuery().data?.filials ?? [];
-  return useQueries({
-    queries: filials.map((filial) => ({
-      queryKey: warehouseKeys.grants(filial.id),
-      queryFn: () => loadFilialGrants(filial.id),
-    })),
-  });
-};
-
-export type GrantMove = { productId: number; from: number | null; to: number | null };
-
-/**
- * Mahsulotni bir filialdan boshqasiga o'tkazish (bitta mahsulot — bitta filial, backend o'zi
- * tortmaydi): har ikkala filialning to'plami YANGIDAN o'qiladi (eskirgan kesh bilan boshqa
- * mahsulotni o'chirib yubormaslik uchun), avval eskisidan olinadi, keyin yangisiga beriladi.
- * Ikkinchi qadam yiqilsa — mahsulot eski filialga qaytariladi (o'rtada «egasiz» qolmasin).
- */
-export const useMoveGrant = () => {
-  const queryClient = useQueryClient();
-  const fresh = (filialId: number) =>
-    queryClient.fetchQuery({
-      queryKey: warehouseKeys.grants(filialId),
-      queryFn: () => loadFilialGrants(filialId),
-      staleTime: 0,
-    });
-  const idsOf = async (filialId: number) => (await fresh(filialId)).items.map((item) => item.productId);
-
-  return useMutation({
-    mutationFn: async ({ productId, from, to }: GrantMove) => {
-      if (from !== null)
-        await putFilialGrants({
-          filialId: from,
-          itemIds: (await idsOf(from)).filter((id) => id !== productId),
-        });
-      if (to === null) return;
-      try {
-        await putFilialGrants({ filialId: to, itemIds: [...new Set([...(await idsOf(to)), productId])] });
-      } catch (error) {
-        if (from !== null)
-          await putFilialGrants({
-            filialId: from,
-            itemIds: [...new Set([...(await idsOf(from)), productId])],
-          })
-            .then(() => undefined)
-            .catch(() => undefined);
-        throw error;
-      }
-    },
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: [...warehouseKeys.all, "grants"] }),
-  });
-};
 
 /* ---------- tarix ---------- */
 

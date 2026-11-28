@@ -53,8 +53,8 @@ describe("backend contract registry", () => {
   });
 
   it("reports HTTP errors and skips id-based checks when there is no id", async () => {
-    const endpoint = CONTRACT_ENDPOINTS.find((item) => item.path === "structure/sklad-grants/:id/");
-    if (!endpoint) throw new Error("structure/sklad-grants/:id/ yo'q");
+    const endpoint = CONTRACT_ENDPOINTS.find((item) => item.path === "structure/filials/:id/seats/");
+    if (!endpoint) throw new Error("structure/filials/:id/seats/ yo'q");
 
     const [down] = await checkEndpoint(endpoint, async () => ({
       status: 500,

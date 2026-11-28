@@ -1,10 +1,17 @@
 import { parseJson } from "@/shared/lib/envelope";
-import { apiGet, apiSend, skladGet } from "@/shared/lib/http";
+import { apiGet, apiSend, skladGet, type QueryParams } from "@/shared/lib/http";
 
 import {
+  productSchema,
+  productsSchema,
+  trackingOnResultSchema,
+  type Product,
+  type ProductList,
+  type TrackingOnRequest,
+  type TrackingOnResult,
+} from "../model/products.schema";
+import {
   documentSchema,
-  grantsResultSchema,
-  grantsSchema,
   itemsSchema,
   ledgerSchema,
   ledgerSummarySchema,
@@ -14,7 +21,6 @@ import {
   ACTOR_NAME_MIN,
   actorKindParam,
   stockSchema,
-  type FilialGrants,
   type Ledger,
   type SkladDocument,
 } from "../model/warehouse.schema";
@@ -83,14 +89,48 @@ export const loadLedger = async (filters: LedgerFilters): Promise<Ledger> =>
 export const loadDocument = async (id: number): Promise<SkladDocument> =>
   parseJson(documentSchema, await skladGet(`documents/${id}/`));
 
-/* ---------- mahsulot dopuski (owner, v2 §2.9) ---------- */
+/* ---------- mahsulot nazorati (owner, hujjat 142 §2) ---------- */
 
-export const loadFilialGrants = async (filialId: number): Promise<FilialGrants> =>
-  parseJson(grantsSchema, await apiGet(`structure/sklad-grants/${filialId}/`));
+/** Ro'yxat (§2.1): `tracked`, `filial` (`id` | `none`), `q` — nom, `M-<id>` yoki shtrix-kod. */
+export const loadProducts = async (query: QueryParams): Promise<ProductList> =>
+  parseJson(productsSchema, await apiGet("structure/products/", query));
 
-/** Filialning dopusk to'plamini almashtiradi (idempotent). */
-export const putFilialGrants = async ({ filialId, itemIds }: { filialId: number; itemIds: number[] }) =>
+/** Nazoratni yoqish va filialga berish — bitta tranzaksiya (§2.2). `opening` bo'sh — yuborilmaydi. */
+export const turnTrackingOn = async ({
+  productId,
+  request,
+}: {
+  productId: number;
+  request: TrackingOnRequest;
+}): Promise<TrackingOnResult> =>
   parseJson(
-    grantsResultSchema,
-    await apiSend("put", `structure/sklad-grants/${filialId}/`, { item_ids: itemIds }),
+    trackingOnResultSchema,
+    await apiSend("post", `structure/products/${productId}/tracking/on/`, {
+      filial_id: request.filialId,
+      min_quantity: request.minQuantity,
+      ...(request.opening.length > 0
+        ? { opening: request.opening.map((row) => ({ location_id: row.locationId, quantity: row.quantity })) }
+        : {}),
+      ...(request.note === null ? {} : { note: request.note }),
+    }),
+  );
+
+/** Nazoratni o'chirish (§2.3) — sabab majburiy; qoldiq va daftar saqlanadi, dopusk bekor bo'ladi. */
+export const turnTrackingOff = async ({ productId, reason }: { productId: number; reason: string }) =>
+  parseJson(
+    productSchema,
+    await apiSend("post", `structure/products/${productId}/tracking/off/`, { reason: reason.trim() }),
+  );
+
+/** Filialga berish, o'tkazish yoki bo'shatish (`null`, §2.4) — mol qimirlamaydi, faqat kim yuritishi. */
+export const changeProductFilial = async ({
+  productId,
+  filialId,
+}: {
+  productId: number;
+  filialId: number | null;
+}): Promise<Product> =>
+  parseJson(
+    productSchema,
+    await apiSend("put", `structure/products/${productId}/filial/`, { filial_id: filialId }),
   );

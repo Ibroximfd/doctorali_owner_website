@@ -14,7 +14,6 @@ import { appV2Schema } from "@/features/mobile-app/model/mobile-app.schema";
 import { overviewSchema } from "@/features/overview/model/overview.schema";
 import { salesOperatorsSchema, toLeaderboard, toTeams } from "@/features/staff/model/sales-operators";
 import {
-  grantsSchema,
   ledgerSchema,
   overviewSchema as skladOverviewSchema,
   skladsSchema,
@@ -144,15 +143,12 @@ describe("live backend v2 answers (2026-10-31)", () => {
     expect(board.rows[0]?.team).toBe(data.find((row) => row.id === board.rows[0]?.id)?.filial);
   });
 
-  it("sklad: sklads, overview, stock, ledger and grants", () => {
+  it("sklad: sklads, overview, stock and ledger", () => {
     expect(parseJson(skladsSchema, body("sklad/sklads/"))[0]).toMatchObject({ id: 2 });
     expect(() => parseJson(skladOverviewSchema, body("sklad/overview/"))).not.toThrow();
     // namuna B-23 dan oldin olingan (sahifali) — sxema `results` ni ham o'qiydi
     const stock = parseJson(stockSchema, body("sklad/stock/"));
     expect(stock[0]?.item).toMatchObject({ id: 14, image: null });
     expect(parseJson(ledgerSchema, body("sklad/ledger/")).results[0]?.actor?.kind).toBe("system");
-    expect(parseJson(grantsSchema, body("owner/structure/sklad-grants/1/")).items[0]).toMatchObject({
-      productId: 9,
-    });
   });
 });

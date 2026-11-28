@@ -8,6 +8,7 @@ import { filialsHandlers } from "./handlers/filials";
 import { financeHandlers } from "./handlers/finance";
 import { metaHandlers } from "./handlers/meta";
 import { overviewHandlers } from "./handlers/overview";
+import { productsHandlers } from "./handlers/products";
 import { ratingsHandlers } from "./handlers/ratings";
 import { settingsHandlers } from "./handlers/settings";
 import { staffHandlers } from "./handlers/staff";
@@ -25,6 +26,7 @@ const HANDLERS: readonly MockHandler[] = [
   ...metaHandlers,
   ...overviewHandlers,
   ...filialsHandlers,
+  ...productsHandlers,
   ...financeHandlers,
   ...analyticsHandlers,
   ...appHandlers,

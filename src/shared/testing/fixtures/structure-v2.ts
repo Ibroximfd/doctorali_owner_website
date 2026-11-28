@@ -431,6 +431,7 @@ const state = {
   filials: clone(INITIAL_FILIALS) as FilialState[],
   audit: initialAudit(),
   grants: new Map<number, number | null>(),
+  tracking: new Map<number, ProductTracking>(),
 };
 
 export const filialsState = (): readonly FilialState[] => state.filials;
@@ -450,6 +451,7 @@ export const resetStructure = (): void => {
   state.filials = clone(INITIAL_FILIALS) as FilialState[];
   state.audit = initialAudit();
   state.grants.clear();
+  state.tracking.clear();
 };
 
 /* ---------- filial natijalari (30 kunlik asos) ---------- */
@@ -582,14 +584,49 @@ export const PRODUCT_WEIGHTS: Record<number, number> = {
   18: 5,
 };
 
+/** Mahsulot → filial (bitta mahsulot — bitta filial); nazoratsiz katalogda boshida hech kimda. */
 export const productGrant = (productId: number): number | null => {
-  const product = PRODUCTS.find((item) => item.id === productId);
-  if (!product) return null;
-  return state.grants.has(productId) ? (state.grants.get(productId) ?? null) : product.grant;
+  if (state.grants.has(productId)) return state.grants.get(productId) ?? null;
+  return PRODUCTS.find((item) => item.id === productId)?.grant ?? null;
 };
 
 export const setProductGrant = (productId: number, filialId: number | null): void => {
   state.grants.set(productId, filialId);
+};
+
+/* ---------- mahsulot nazorati (hujjat 142) ---------- */
+
+/**
+ * Nazoratsiz katalog: sotuvda bor, skladda hisobi yuritilmaydi — qoldiq/sotuv namunasida yo'q
+ * (`PRODUCTS` ga qo'shilmaydi, raqamlar o'zgarmasin). Owner nazoratni shu yerda yoqadi.
+ */
+export const UNTRACKED_CATALOG: readonly { id: number; name: string }[] = [
+  { id: 21, name: "Omega-3 kapsula" },
+  { id: 22, name: "Yangi krem" },
+];
+
+export type ProductTracking = { tracking: boolean; since: string | null; minQuantity: number };
+
+/** Nazoratdagi har mahsulot shu kundan beri hisoblanadi (sklad namunasi boshlanishi). */
+const TRACKING_SINCE = "2026-09-01T00:00:00+05:00";
+
+/** Mahsulotning minimal qoldig'i — skladlar ichida eng kattasi (qoldiq jadvali qoidasi bilan bir xil). */
+const minimumOf = (productId: number): number =>
+  Math.max(0, ...Object.values(STOCK).map((sklad) => sklad[productId]?.min ?? 0));
+
+export const catalogProducts = (): readonly { id: number; name: string }[] => [
+  ...PRODUCTS.map((product) => ({ id: product.id, name: product.name })),
+  ...UNTRACKED_CATALOG,
+];
+
+export const productTracking = (productId: number): ProductTracking =>
+  state.tracking.get(productId) ??
+  (PRODUCTS.some((product) => product.id === productId)
+    ? { tracking: true, since: TRACKING_SINCE, minQuantity: minimumOf(productId) }
+    : { tracking: false, since: null, minQuantity: 0 });
+
+export const setProductTracking = (productId: number, next: ProductTracking): void => {
+  state.tracking.set(productId, next);
 };
 
 /** Skladdagi qoldiq (dona): sklad × mahsulot. Janubda Kardiomed kam — AI topilmasi shunga tayanadi. */

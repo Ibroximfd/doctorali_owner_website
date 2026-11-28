@@ -48,7 +48,9 @@ describe("demo backend", () => {
       ["POST", "structure/filials/1/heads/"],
       ["DELETE", "structure/filials/1/heads/chief_logist/"],
       ["PATCH", "structure/roles/91/"],
-      ["PUT", "structure/sklad-grants/1/"],
+      ["POST", "structure/products/21/tracking/on/"],
+      ["POST", "structure/products/11/tracking/off/"],
+      ["PUT", "structure/products/11/filial/"],
       ["POST", "ai/chat/"],
     ];
 

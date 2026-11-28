@@ -4,9 +4,11 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { useSessionStore } from "@/shared/stores/session-store";
+import { resolveMock } from "@/shared/testing/fixtures/registry";
 import { resetSklad } from "@/shared/testing/fixtures/sklad-state";
 import { resetStructure } from "@/shared/testing/fixtures/structure-v2";
-import { mockGet } from "@/shared/testing/mock-api";
+import { TEST_NOW, mockGet } from "@/shared/testing/mock-api";
 import { renderWithProviders } from "@/shared/testing/render";
 import { server, useMockApi } from "@/shared/testing/server";
 
@@ -26,6 +28,7 @@ describe("WarehouseScreen", () => {
   afterEach(() => {
     resetStructure();
     resetSklad();
+    useSessionStore.setState({ canAct: true });
     vi.clearAllMocks();
   });
 
@@ -72,128 +75,188 @@ describe("WarehouseScreen", () => {
     expect(within(drawer).getByText("Ishlab chiqarish")).toBeInTheDocument();
   });
 
-  it("lists unassigned products first and gives one to a filial without a confirm", async () => {
+  /** Namuna backenddagi holat — ekran nima yuborganini tekshirish uchun. */
+  const productRow = (id: number) =>
+    (
+      mockGet("structure/products/") as {
+        items: { id: number; tracking: boolean; filial: { id: number } | null }[];
+      }
+    ).items.find((item) => item.id === id);
+
+  it("shows the product control summary and warns that an unassigned product is run by nobody", async () => {
+    await renderWithProviders(<WarehouseScreen />, { searchParams: "?period=30d" });
+
+    const products = within(card("Mahsulot nazorati"));
+    expect(await products.findByText("Nazoratda: 8")).toBeInTheDocument();
+    expect(products.getByText("Egasiz: 1")).toBeInTheDocument();
+    expect(products.getByText("Qo'qon: 4")).toBeInTheDocument();
+    expect(products.getByText(/bu mahsulotni hech kim yuritmayapti/)).toBeInTheDocument();
+    // 142 dan asosiy filial ham boshqalar kabi — «dopusksiz yuritadi» degan gap yo'q
+    expect(products.queryByText(/dopusksiz/)).not.toBeInTheDocument();
+    expect(products.getByLabelText("Prostavit: qaysi filial yuritadi")).toHaveValue("none");
+    expect(products.getByRole("button", { name: "Omega-3 kapsula: nazoratni yoqish" })).toBeInTheDocument();
+  });
+
+  it("filters by state in the URL: «Ko'rsatish» on the warning leaves only the unassigned product", async () => {
     const user = userEvent.setup();
     await renderWithProviders(<WarehouseScreen />, { searchParams: "?period=30d" });
 
-    const grants = within(card("Mahsulot dopuski"));
-    const unassigned = await grants.findByRole("region", { name: /Hech bir filialga berilmagan/ });
-    expect(within(unassigned).getByText("Prostavit")).toBeInTheDocument();
-    expect(grants.getByText(/hamma logisti skladda boshqaradi/)).toBeInTheDocument();
-
-    await user.selectOptions(grants.getByLabelText("Prostavit: qaysi filialga berilgan"), "Toshkent 1");
-    await vi.waitFor(() => {
-      const saved = mockGet("structure/sklad-grants/2/") as { items: { product_id: number }[] };
-      expect(saved.items.map((item) => item.product_id)).toContain(18);
-    });
-  });
-
-  it("leaves the main filial out of the picker — it runs every product without a grant", async () => {
-    await renderWithProviders(<WarehouseScreen />, { searchParams: "?period=30d" });
-
-    const grants = within(card("Mahsulot dopuski"));
-    const picker = await grants.findByLabelText("Prostavit: qaysi filialga berilgan");
-    const options = within(picker)
-      .getAllByRole("option")
-      .map((option) => option.textContent);
-    expect(options).toContain("Toshkent 1");
-    expect(options).not.toContain("Qo'qon");
-    expect(grants.getByText(/Qo'qon — asosiy filial/)).toBeInTheDocument();
-  });
-
-  it("moves a product between filials only after a confirm", async () => {
-    const user = userEvent.setup();
-    await renderWithProviders(<WarehouseScreen />, { searchParams: "?period=30d" });
-
-    const grants = within(card("Mahsulot dopuski"));
-    await user.selectOptions(await grants.findByLabelText("Neyrovit: qaysi filialga berilgan"), "Toshkent 1");
-    const confirm = await screen.findByRole("dialog", { name: "«Neyrovit» boshqa filialga o'tkazilsinmi?" });
-    await user.click(within(confirm).getByRole("button", { name: "Olib, berish" }));
-
-    await vi.waitFor(() => {
-      const from = mockGet("structure/sklad-grants/3/") as { items: { product_id: number }[] };
-      const to = mockGet("structure/sklad-grants/2/") as { items: { product_id: number }[] };
-      expect(from.items.map((item) => item.product_id)).not.toContain(17);
-      expect(to.items.map((item) => item.product_id)).toContain(17);
-    });
-  });
-
-  it("names the holder on grant_conflict and offers to take it from there", async () => {
-    const user = userEvent.setup();
-    await renderWithProviders(<WarehouseScreen />, { searchParams: "?period=30d" });
-    server.use(
-      http.put(
-        "*/api/owner/structure/sklad-grants/:id/",
-        () =>
-          HttpResponse.json({ code: "grant_conflict", detail: "x", fields: { filial: 1 } }, { status: 409 }),
-        { once: true },
-      ),
-    );
-
-    const grants = within(card("Mahsulot dopuski"));
-    await user.selectOptions(
-      await grants.findByLabelText("Prostavit: qaysi filialga berilgan"),
-      "Toshkent 1",
-    );
-    const conflict = await screen.findByRole("dialog", { name: "«Prostavit» allaqachon Qo'qon filialida" });
-    await user.click(within(conflict).getByRole("button", { name: "Olib, berish" }));
-    await vi.waitFor(() => {
-      const saved = mockGet("structure/sklad-grants/2/") as { items: { product_id: number }[] };
-      expect(saved.items.map((item) => item.product_id)).toContain(18);
-    });
-  });
-
-  /** `items/` javobi: Prostavit (18) nazoratsiz yoki `stock_tracking` maydonisiz. */
-  const itemsWith = (patch: (item: Record<string, unknown>) => Record<string, unknown>) => {
-    const items = (mockGet("sklad-api/items/", { pagination: "false" }) as Record<string, unknown>[]).map(
-      (item) => (item.id === 18 ? patch(item) : item),
-    );
-    server.use(http.get("*/api/sklad/items/", () => HttpResponse.json(items)));
-  };
-
-  it("locks an untracked product's picker and says who turns tracking on", async () => {
-    itemsWith((item) => ({ ...item, stock_tracking: false }));
-    await renderWithProviders(<WarehouseScreen />, { searchParams: "?period=30d" });
-
-    const grants = within(card("Mahsulot dopuski"));
-    const picker = await grants.findByLabelText("Prostavit: qaysi filialga berilgan");
-    await vi.waitFor(() => expect(picker).toBeDisabled());
-    expect(picker).toHaveAccessibleDescription(/bosh filial logisti logist saytida nazoratga olsin/);
-    expect(grants.getByText("Nazoratsiz")).toBeInTheDocument();
-    expect(grants.getByLabelText("Gepatofit: qaysi filialga berilgan")).toBeEnabled();
-    expect(grants.getByText(/1 ta mahsulot nazoratsiz/)).toBeInTheDocument();
-  });
-
-  it("keeps the picker open when the server does not send stock_tracking, and explains a tracking refusal", async () => {
-    const user = userEvent.setup();
-    itemsWith(({ stock_tracking: _omit, ...item }) => item);
-    await renderWithProviders(<WarehouseScreen />, { searchParams: "?period=30d" });
-    server.use(
-      http.put(
-        "*/api/owner/structure/sklad-grants/:id/",
-        () =>
-          HttpResponse.json(
-            {
-              code: "tracking_required_for_grant",
-              detail: "Dopusk berishdan oldin nazoratni yoqing",
-              fields: { item_id: 18 },
-            },
-            { status: 409 },
-          ),
-        { once: true },
-      ),
-    );
-
-    const grants = within(card("Mahsulot dopuski"));
-    const picker = await grants.findByLabelText("Prostavit: qaysi filialga berilgan");
-    expect(picker).toBeEnabled();
-    expect(grants.queryByText("Nazoratsiz")).not.toBeInTheDocument();
-    await user.selectOptions(picker, "Toshkent 1");
+    const products = within(card("Mahsulot nazorati"));
+    await user.click(await products.findByRole("button", { name: "Ko'rsatish" }));
     await vi.waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("«Prostavit» nazoratsiz — dopusk berib bo'lmaydi", {
-        description: expect.stringMatching(/Nazoratni yoqish/),
+      expect(products.queryByLabelText("Gepatofit: qaysi filial yuritadi")).not.toBeInTheDocument(),
+    );
+    expect(products.getByRole("button", { name: "Egasiz" })).toHaveAttribute("aria-pressed", "true");
+    expect(products.getByLabelText("Prostavit: qaysi filial yuritadi")).toBeInTheDocument();
+    expect(products.getByLabelText("Filial")).toBeDisabled();
+  });
+
+  it("turns tracking on only with a filial and sends the opening stock per sklad", async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    // tanani yozib olib, javobni o'sha namuna backenddan beramiz
+    server.use(
+      http.post("*/api/owner/structure/products/:id/tracking/on/", async ({ request, params }) => {
+        const body: unknown = await request.json();
+        sent.push(body);
+        const { status, json } = resolveMock({
+          method: "POST",
+          path: `structure/products/${String(params.id)}/tracking/on/`,
+          searchParams: new URLSearchParams(),
+          body,
+          now: TEST_NOW,
+        });
+        return HttpResponse.json(json as Record<string, unknown>, { status });
       }),
     );
-    expect(toast.error).not.toHaveBeenCalledWith(expect.stringMatching(/Qayta urinib/), expect.anything());
+    await renderWithProviders(<WarehouseScreen />, { searchParams: "?period=30d" });
+
+    const products = within(card("Mahsulot nazorati"));
+    await user.click(await products.findByRole("button", { name: "Omega-3 kapsula: nazoratni yoqish" }));
+    const drawer = within(
+      await screen.findByRole("dialog", { name: "«Omega-3 kapsula» — nazoratni yoqish" }),
+    );
+    await user.click(drawer.getByRole("button", { name: "Nazoratni yoqish" }));
+    expect(await drawer.findByText(/Filialni tanlang — aks holda/)).toBeInTheDocument();
+    expect(productRow(21)?.tracking).toBe(false);
+
+    await user.selectOptions(drawer.getByLabelText("Qaysi filial yuritadi"), "Toshkent 1");
+    await user.type(drawer.getByLabelText("Vodiy sklad"), "40");
+    await user.click(drawer.getByRole("button", { name: "Nazoratni yoqish" }));
+
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("«Omega-3 kapsula» nazoratda — Toshkent 1 yuritadi", {
+        description: expect.stringMatching(/^Hujjat BOSH-/),
+      }),
+    );
+    expect(productRow(21)).toMatchObject({ tracking: true, filial: { id: 2 } });
+    expect(sent).toEqual([
+      { filial_id: 2, min_quantity: 0, opening: [{ location_id: expect.any(Number), quantity: 40 }] },
+    ]);
+  });
+
+  it("puts grant_conflict under the filial field and explains a stale state with a toast", async () => {
+    const user = userEvent.setup();
+    await renderWithProviders(<WarehouseScreen />, { searchParams: "?period=30d" });
+    const refuse = (status: number, json: Record<string, unknown>) =>
+      server.use(
+        http.post(
+          "*/api/owner/structure/products/:id/tracking/on/",
+          () => HttpResponse.json(json, { status }),
+          {
+            once: true,
+          },
+        ),
+      );
+
+    const products = within(card("Mahsulot nazorati"));
+    await user.click(await products.findByRole("button", { name: "Yangi krem: nazoratni yoqish" }));
+    const drawer = within(await screen.findByRole("dialog"));
+    await user.selectOptions(drawer.getByLabelText("Qaysi filial yuritadi"), "Toshkent 1");
+
+    refuse(409, { code: "grant_conflict", detail: "x", fields: { filial_id: 1 } });
+    await user.click(drawer.getByRole("button", { name: "Nazoratni yoqish" }));
+    expect(
+      await drawer.findByText("Mahsulot allaqachon Qo'qon filialiga berilgan — shu filialni tanlang"),
+    ).toBeInTheDocument();
+
+    refuse(409, { code: "tracking_on", detail: "Nazorat allaqachon yoqilgan" });
+    await user.click(drawer.getByRole("button", { name: "Nazoratni yoqish" }));
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Nazorat allaqachon yoqilgan — ro'yxat yangilandi"),
+    );
+  });
+
+  it("moves a product only after a confirm saying the goods stay where they are", async () => {
+    const user = userEvent.setup();
+    await renderWithProviders(<WarehouseScreen />, { searchParams: "?period=30d" });
+
+    const products = within(card("Mahsulot nazorati"));
+    await user.selectOptions(await products.findByLabelText("Neyrovit: qaysi filial yuritadi"), "Toshkent 1");
+    const confirm = await screen.findByRole("dialog", {
+      name: "«Neyrovit» Toshkent 1 filialiga o'tkazilsinmi?",
+    });
+    expect(confirm).toHaveTextContent("Mol joyidan qimirlamaydi, faqat kim yuritishi o'zgaradi");
+    expect(productRow(17)?.filial?.id).toBe(3);
+    await user.click(within(confirm).getByRole("button", { name: "O'tkazish" }));
+
+    await vi.waitFor(() => expect(productRow(17)?.filial?.id).toBe(2));
+    expect(toast.success).toHaveBeenCalledWith("«Neyrovit» → Toshkent 1");
+  });
+
+  it("releases a product with its own warning that nobody will see it", async () => {
+    const user = userEvent.setup();
+    await renderWithProviders(<WarehouseScreen />, { searchParams: "?period=30d" });
+
+    const products = within(card("Mahsulot nazorati"));
+    await user.selectOptions(
+      await products.findByLabelText("Gepatofit: qaysi filial yuritadi"),
+      "Hech kimga berilmagan",
+    );
+    const confirm = await screen.findByRole("dialog", { name: "«Gepatofit» bo'shatilsinmi?" });
+    expect(confirm).toHaveTextContent("uni hech kim ko'rmaydi va yuritmaydi");
+    await user.click(within(confirm).getByRole("button", { name: "Bo'shatish" }));
+
+    await vi.waitFor(() => expect(productRow(11)).toMatchObject({ tracking: true, filial: null }));
+  });
+
+  it("turns tracking off only with a reason", async () => {
+    const user = userEvent.setup();
+    await renderWithProviders(<WarehouseScreen />, { searchParams: "?period=30d" });
+
+    const products = within(card("Mahsulot nazorati"));
+    await user.click(await products.findByRole("button", { name: "Gepatofit: nazoratni o'chirish" }));
+    const drawer = within(await screen.findByRole("dialog", { name: "«Gepatofit» — nazoratni o'chirish" }));
+    await user.click(drawer.getByRole("button", { name: "Nazoratni o'chirish" }));
+    expect(await drawer.findByText("Sababni yozing")).toBeInTheDocument();
+
+    await user.type(drawer.getByLabelText("Sabab"), "Ishlab chiqarish to'xtadi");
+    await user.click(drawer.getByRole("button", { name: "Nazoratni o'chirish" }));
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith("«Gepatofit» nazoratdan chiqarildi"));
+    expect(productRow(11)).toMatchObject({ tracking: false, filial: null });
+  });
+
+  it("shows the viewer the table without any write control", async () => {
+    useSessionStore.setState({ canAct: false });
+    await renderWithProviders(<WarehouseScreen />, { searchParams: "?period=30d" });
+
+    const products = within(card("Mahsulot nazorati"));
+    expect(await products.findByText("Neyrovit")).toBeInTheDocument();
+    expect(products.getByText("Hech kim yuritmayapti")).toBeInTheDocument();
+    expect(products.queryByRole("button", { name: /nazoratni (yoqish|o'chirish)$/ })).not.toBeInTheDocument();
+    expect(products.queryByLabelText(/qaysi filial yuritadi$/)).not.toBeInTheDocument();
+  });
+
+  it("says the section is closed on section_forbidden, the rest of the screen stays", async () => {
+    server.use(
+      http.get("*/api/owner/structure/products/", () =>
+        HttpResponse.json({ code: "section_forbidden", detail: "x" }, { status: 403 }),
+      ),
+    );
+    await renderWithProviders(<WarehouseScreen />, { searchParams: "?period=30d" });
+
+    const products = within(card("Mahsulot nazorati"));
+    expect(await products.findByText("Bu bo'lim sizga ochilmagan")).toBeInTheDocument();
+    expect(within(card("Qoldiq")).getByRole("button", { name: "Hammasi" })).toBeInTheDocument();
   });
 });

@@ -3,15 +3,12 @@ import { isRegionCode } from "@/shared/config/regions";
 import { envelope, type MockContext } from "../engine";
 import {
   PERMISSION_CATALOG,
-  PRODUCTS,
   REGION_NAMES,
   auditState,
   filialsState,
-  productGrant,
   pushAudit,
   replaceFilials,
   roleDefaultsFor,
-  setProductGrant,
   type FilialState,
   type Leader,
   type LeaderRole,
@@ -528,61 +525,6 @@ const auditList = (ctx: MockContext) => {
   return { count: rows.length, results: rows.slice(0, limit).map((row) => structuredClone(row)) };
 };
 
-/* ---------- sklad dopuski (§2.9) ---------- */
-
-const grantsOf = (filialId: number) =>
-  PRODUCTS.filter((product) => productGrant(product.id) === filialId).map((product) => ({
-    id: 1000 + product.id,
-    product_id: product.id,
-    product_name: product.name,
-    granted_at: "2026-10-30T05:00:00Z",
-    note: "owner panel",
-  }));
-
-const getGrants = (ctx: MockContext) => {
-  const filial = findFilial(ctx);
-  if (!filial) return fail(404, "filial_not_found", "Filial topilmadi");
-  return { filial_id: filial.id, items: grantsOf(filial.id) };
-};
-
-/** Filial dopusk TO'PLAMINI almashtiradi; boshqa filialdagi mahsulot — `409 grant_conflict`. */
-const putGrants = (ctx: MockContext) => {
-  const filial = findFilial(ctx);
-  if (!filial) return fail(404, "filial_not_found", "Filial topilmadi");
-  const body = isRecord(ctx.body) ? ctx.body : {};
-  if (!Array.isArray(body.item_ids) || body.item_ids.some((id) => typeof id !== "number"))
-    return fail(400, "validation_error", "item_ids massiv bo'lsin");
-  const wanted = [...new Set(body.item_ids as number[])];
-  for (const id of wanted) {
-    const product = PRODUCTS.find((item) => item.id === id);
-    if (!product) return fail(400, "validation_error", "Mahsulot topilmadi", { item_ids: [id] });
-    const holder = productGrant(id);
-    if (holder !== null && holder !== filial.id) {
-      const other = filialsState().find((item) => item.id === holder);
-      return fail(
-        409,
-        "grant_conflict",
-        `«${product.name}» allaqachon «${other?.name ?? holder}» filialida — bitta mahsulot bitta filialga`,
-        { filial: holder },
-      );
-    }
-  }
-  const current = grantsOf(filial.id).map((grant) => grant.product_id);
-  const granted = wanted.filter((id) => !current.includes(id));
-  // Jonli server (2026-11-02): asosiy filial hammasini yuritadi — unga yangi dopusk berilmaydi.
-  if (filial.is_main && granted.length > 0)
-    return fail(400, "validation_error", "Asosiy filialga dopusk kerak emas — u hammasini yuritadi");
-  const revoked = current.filter((id) => !wanted.includes(id));
-  for (const id of granted) setProductGrant(id, filial.id);
-  for (const id of revoked) setProductGrant(id, null);
-  audit(ctx, "structure.sklad_grants.set", `/api/owner/structure/sklad-grants/${filial.id}/`, "PUT", 200, {
-    filial_id: filial.id,
-    granted,
-    revoked,
-  });
-  return { filial_id: filial.id, granted, revoked, item_ids: wanted };
-};
-
 /** Dopusk katalogi (B-4). */
 const catalog = () => ({
   count: PERMISSION_CATALOG.length,
@@ -623,8 +565,6 @@ export const filialsHandlers: MockHandler[] = [
   { method: "GET", path: "structure/filials/:id/seats/", resolve: seats },
   { method: "PATCH", path: "structure/roles/:id/", resolve: patchRole },
   { method: "GET", path: "structure/audit/", resolve: auditList },
-  { method: "GET", path: "structure/sklad-grants/:id/", resolve: getGrants },
-  { method: "PUT", path: "structure/sklad-grants/:id/", resolve: putGrants },
   { method: "GET", path: "structure/permissions/", resolve: catalog },
   { method: "GET", path: "filials/performance/", resolve: performance },
 ];

@@ -5,8 +5,8 @@ import { aliases, optStr, toNumber } from "@/shared/lib/lenient";
 
 /**
  * Sklad — owner logist bilan BIR XIL API dan faqat O'QIYDI (`/api/sklad/*`, v2 §2.10; TZ 18 §3–§6).
- * Egasining qarori: Owner skladga yozmaydi. Owner yozadigan yagona narsa — mahsulot dopuski
- * (`owner/structure/sklad-grants/{filial}/`, v2 §2.9).
+ * Egasining qarori: Owner skladga yozmaydi. Owner yozadigan yagona narsa — mahsulot nazorati va
+ * uni filialga berish (`owner/structure/products/`, hujjat 142 — `products.schema.ts`).
  */
 
 const refSchema = z.object({ id: z.number(), name: z.string() });
@@ -34,6 +34,11 @@ export const skladSchema = z.preprocess(
     chiefs: z.array(chiefRefSchema),
     /** Biriktirilgan omborlar soni (ma'lumot) — yangi yaratilgan skladda `null` bo'lishi mumkin. */
     locations: z.number().nullable().default(null),
+    /**
+     * Skladning qoldiq ombori (hujjat 48 javobi) — «Nazoratni yoqish» dagi boshlang'ich qoldiq
+     * (`opening[].location_id`) shunga yoziladi. Ombor bog'lanmagan yoki maydon kelmasa — `null`.
+     */
+    location_id: z.number().nullable().default(null),
     created_at: z.string().nullable().default(null),
   }),
 );
@@ -58,11 +63,6 @@ export const itemsSchema = z.array(
       sku: z.string().default(""),
       is_active: z.boolean().default(true),
       image: optStr,
-      /**
-       * Qoldiq nazorati (TZ 18 §16): dopusk faqat nazoratdagi mahsulotga beriladi (§15). Maydon
-       * kelmasa yoki boolean bo'lmasa — `null` («noma'lum»): UI qulflamaydi, server rad etsa aniq toast.
-       */
-      stock_tracking: z.preprocess((raw) => (typeof raw === "boolean" ? raw : null), z.boolean().nullable()),
     }),
   ),
 );
@@ -197,25 +197,6 @@ export const documentSchema = z.object({
   created_at: z.string(),
 });
 export type SkladDocument = Camelized<z.infer<typeof documentSchema>>;
-
-/** `GET /api/owner/structure/sklad-grants/{filial}/` (v2 §2.9). */
-export const grantsSchema = z.object({
-  filial_id: z.number(),
-  items: z.array(z.object({ id: z.number(), product_id: z.number(), product_name: z.string() })),
-});
-export type FilialGrants = Camelized<z.infer<typeof grantsSchema>>;
-
-/**
- * `PUT …/sklad-grants/{filial}/` javobi. Jonli server `{filial_id, granted, revoked}`
- * qaytaradi — `item_ids` yo'q (2026-11-02 tekshirildi). Majburiy bo'lsa saqlangan
- * dopusk «saqlanmadi» deb ko'rinardi; panel to'plamni baribir qayta so'raydi.
- */
-export const grantsResultSchema = z.object({
-  filial_id: z.number(),
-  granted: z.array(z.number()).default([]),
-  revoked: z.array(z.number()).default([]),
-  item_ids: z.array(z.number()).optional(),
-});
 
 /* ---------- tarix lug'ati ---------- */
 

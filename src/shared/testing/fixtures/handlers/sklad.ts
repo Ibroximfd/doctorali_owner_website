@@ -2,7 +2,7 @@ import type { RegionCode } from "@/shared/config/regions";
 
 import type { MockContext } from "../engine";
 import { cellOf, locations, skladState, type LedgerRow } from "../sklad-state";
-import { PRODUCTS, REGION_NAMES } from "../structure-v2";
+import { PRODUCTS, REGION_NAMES, catalogProducts, productTracking } from "../structure-v2";
 import { mockResponse, type MockHandler } from "../types";
 
 /**
@@ -15,8 +15,9 @@ const P = "sklad-api/";
 const fail = (status: number, code: string, detail: string, extra: Record<string, unknown> = {}) =>
   mockResponse(status, { code, detail, ...extra });
 
+/** Katalog (nazoratsizlar ham — hujjat 142 §0.7); `stock_tracking` — Owner yoqqan/o'chirgan holat. */
 const items = () =>
-  PRODUCTS.map((product) => ({
+  catalogProducts().map((product) => ({
     id: product.id,
     name: product.name,
     sku: `MG-${product.id}`,
@@ -24,15 +25,20 @@ const items = () =>
     package_size: 12,
     package_label: "karobka",
     unit_label: "dona",
-    price: `${product.price}.00`,
+    price: `${PRODUCTS.find((item) => item.id === product.id)?.price ?? 0}.00`,
     is_active: true,
     image: null,
-    stock_tracking: true,
+    stock_tracking: productTracking(product.id).tracking,
   }));
+
+/** Skladning qoldiq ombori (hujjat 48 javobi) — namunada birinchi viloyatining ombori. */
+const skladLocation = (regions: readonly string[]) =>
+  locations().find((location) => location.kind === "region" && location.region === regions[0]);
 
 /** §S-1.1: `chiefs[]` — haqiqat manbai, `chief_ids`, eski `chief` = `chiefs[0]` yoki `null`. */
 const skladDto = (sklad: ReturnType<typeof skladState>["sklads"][number]) => {
   const chiefs = [{ ...sklad.chief }];
+  const location = skladLocation(sklad.regions);
   return {
     ...sklad,
     regions: [...sklad.regions],
@@ -41,6 +47,8 @@ const skladDto = (sklad: ReturnType<typeof skladState>["sklads"][number]) => {
     chief_ids: chiefs.map((chief) => chief.id),
     chief: chiefs[0] ?? null,
     locations: sklad.regions.length,
+    location_id: location?.id ?? null,
+    location_name: location?.name ?? "",
     created_at: "2026-10-30T18:47:12+05:00",
   };
 };
