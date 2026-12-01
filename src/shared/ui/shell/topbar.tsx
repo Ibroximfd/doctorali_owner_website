@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, Moon, PanelLeft, Search, Sun } from "lucide-react";
+import { LogOut, Moon, Search, Sun } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 
@@ -11,7 +11,6 @@ import { BrandMark } from "./brand";
 
 type TopbarProps = {
   activeRoute: PanelRouteKey;
-  onToggleSidebar: () => void;
   onOpenSearch: () => void;
   onLogout: () => void;
 };
@@ -19,7 +18,7 @@ type TopbarProps = {
 const iconButton =
   "relative grid size-9 shrink-0 place-items-center rounded-xl text-ink-2 transition-colors hover:bg-surface-3 hover:text-ink";
 
-export const Topbar = ({ activeRoute, onToggleSidebar, onOpenSearch, onLogout }: TopbarProps) => {
+export const Topbar = ({ activeRoute, onOpenSearch, onLogout }: TopbarProps) => {
   const t = useTranslations("nav");
   const { resolvedTheme, setTheme } = useTheme();
 
@@ -28,14 +27,6 @@ export const Topbar = ({ activeRoute, onToggleSidebar, onOpenSearch, onLogout }:
       <ScopeLink href={routes.overview} aria-label={t("home")} className="md:hidden">
         <BrandMark className="size-7.5" />
       </ScopeLink>
-      <button
-        type="button"
-        aria-label={t("toggleSidebar")}
-        onClick={onToggleSidebar}
-        className={`${iconButton} max-xl:hidden`}
-      >
-        <PanelLeft aria-hidden className="size-4.5" strokeWidth={1.75} />
-      </button>
       <div className="font-display min-w-0 truncate text-lg">{t(`items.${activeRoute}`)}</div>
 
       <div className="flex-1" />

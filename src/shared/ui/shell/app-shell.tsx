@@ -30,8 +30,6 @@ type AppShellProps = {
  */
 export const AppShell = ({ userName, userRole, onLogout, allowedSections = [], children }: AppShellProps) => {
   const activeRoute = routeKeyOf(usePathname());
-  const isSidebarCollapsed = useUiStore((state) => state.isSidebarCollapsed);
-  const toggleSidebar = useUiStore((state) => state.toggleSidebar);
   const [isSearchOpen, setSearchOpen] = useState(false);
   const hasScope = !ROUTES_WITHOUT_SCOPE.includes(activeRoute);
   const periodOnly = ROUTES_PERIOD_ONLY.includes(activeRoute);
@@ -56,18 +54,13 @@ export const AppShell = ({ userName, userRole, onLogout, allowedSections = [], c
       <AmbientBackground />
       <Sidebar
         activeRoute={activeRoute}
-        isCollapsed={isSidebarCollapsed}
         userName={userName}
         userRole={userRole}
         allowedSections={allowedSections}
+        onLogout={onLogout}
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar
-          activeRoute={activeRoute}
-          onToggleSidebar={toggleSidebar}
-          onOpenSearch={() => setSearchOpen(true)}
-          onLogout={onLogout}
-        />
+        <Topbar activeRoute={activeRoute} onOpenSearch={() => setSearchOpen(true)} onLogout={onLogout} />
         <OfflineBanner className="px-4 pt-3 md:px-6" />
         {hasScope ? (
           <>

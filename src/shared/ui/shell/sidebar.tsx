@@ -1,121 +1,137 @@
 "use client";
 
-import { motion } from "motion/react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useEffect } from "react";
 
-import { NAV_GROUPS, visibleNavItems } from "@/shared/config/nav";
 import { routes, type PanelRouteKey } from "@/shared/config/routes";
+import { useMediaQuery } from "@/shared/hooks/use-media-query";
 import { cn } from "@/shared/lib/cn";
-import { initialsOf } from "@/shared/lib/format";
+import { useUiStore } from "@/shared/stores/ui-store";
 
 import { ScopeLink } from "../scope-link";
 import { BrandMark } from "./brand";
+import { SidebarNav } from "./sidebar-nav";
+import { hiddenInRail } from "./sidebar-rail";
+import { SidebarUser } from "./sidebar-user";
+
+/** Tailwind `xl` (80rem = 1280px): shu kenglikdan yon panel to'liq ochila oladi (`xl:` klasslari bilan bir xil). */
+const FULL_SIDEBAR_QUERY = "(min-width: 80rem)";
+
+/** Matn kiritiladigan joylar — u yerda Ctrl+B o'z ishini qilsin (macOS da kursorni suradi). */
+const TYPING_SELECTOR = "input, textarea, select, [contenteditable]";
+
+const isTypingTarget = (target: EventTarget | null): boolean =>
+  target instanceof Element && target.closest(TYPING_SELECTOR) !== null;
+
+/** Kirill raskladkada o'sha tugma `key` da «и» beradi — shunda tugmaning joyiga (`code`) qaraladi. */
+const isKeyB = (event: KeyboardEvent): boolean => {
+  const key = event.key.toLowerCase();
+  return key === "b" || (!/^[a-z]$/.test(key) && event.code === "KeyB");
+};
+
+/** Ctrl/⌘+B — yon panelni yig'adi yoki ochadi (faqat yig'ish tugmasi ko'rinadigan kenglikda). */
+const useToggleShortcut = (isEnabled: boolean, onToggle: () => void) => {
+  useEffect(() => {
+    if (!isEnabled) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const hasModifier = (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey;
+      if (!hasModifier || event.repeat || !isKeyB(event)) return;
+      if (isTypingTarget(event.target)) return;
+      event.preventDefault();
+      onToggle();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isEnabled, onToggle]);
+};
+
+type SidebarToggleProps = { isCollapsed: boolean; onToggle: () => void };
+
+/**
+ * Yig'ish/ochish tugmasi — ikkala holatda ham bir joyda: panelning o'ng chegarasi ustida,
+ * brend qatori balandligida. Faqat o'q yo'nalishi va yozuvi almashadi.
+ */
+const SidebarToggle = ({ isCollapsed, onToggle }: SidebarToggleProps) => {
+  const t = useTranslations("nav");
+  const label = t(isCollapsed ? "expandSidebar" : "collapseSidebar");
+  const Icon = isCollapsed ? ChevronRight : ChevronLeft;
+
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-keyshortcuts="Control+B Meta+B"
+      title={label}
+      onClick={onToggle}
+      className={cn(
+        // `before` — ko'rinmas maydon: 28px li tugmaning bosish nishoni 44px gacha kengayadi.
+        "bg-surface-2 hover:bg-surface-3 absolute top-4 -right-3.5 z-10 grid size-7 place-items-center rounded-full border shadow-md transition-colors before:absolute before:-inset-2 max-xl:hidden",
+        isCollapsed ? "border-accent text-accent" : "border-border-strong text-ink-2 hover:text-ink",
+      )}
+    >
+      <Icon aria-hidden className="size-3.5" strokeWidth={2.5} />
+    </button>
+  );
+};
 
 type SidebarProps = {
-  /** `me.sections`: bo\'sh — barcha bo\'limlar. */
+  /** `me.sections`: bo'sh — barcha bo'limlar. */
   allowedSections: readonly string[];
   activeRoute: PanelRouteKey;
-  isCollapsed: boolean;
   userName: string;
   userRole: string;
+  onLogout: () => void;
 };
 
 /**
- * Yon panel: ≥1280px da to'liq (yig'ish mumkin), 768–1279px da ikon-rels,
- * telefonda yashirin (o'rniga pastki tab-bar).
+ * Yon panel: ≥1280px da to'liq (264px) yoki foydalanuvchi yig'sa — ikon-rels (68px);
+ * 768–1279px da doim rels; telefonda yashirin (o'rniga pastki tab-bar).
+ * Yig'ilgan holat va yopilgan guruhlar `ui-store` da saqlanadi.
  */
-export const Sidebar = ({ activeRoute, isCollapsed, userName, userRole, allowedSections }: SidebarProps) => {
+export const Sidebar = ({ activeRoute, userName, userRole, allowedSections, onLogout }: SidebarProps) => {
   const t = useTranslations("nav");
-  // Yorliqlar faqat to'liq holatda ko'rinadi.
-  const labelClass = isCollapsed ? "hidden" : "max-xl:hidden";
-  const items = visibleNavItems(allowedSections);
+  const isCollapsed = useUiStore((state) => state.isSidebarCollapsed);
+  const toggleCollapsed = useUiStore((state) => state.toggleSidebar);
+  const isWide = useMediaQuery(FULL_SIDEBAR_QUERY);
+  // Joylashuv CSS da (`isCollapsed` + `max-xl`); `isRail` faqat xatti-harakat uchun — maslahat, guruhlar, oyna tomoni.
+  const isRail = isCollapsed || !isWide;
+  useToggleShortcut(isWide, toggleCollapsed);
 
   return (
     <aside
       className={cn(
-        "from-surface to-bg sticky top-0 z-30 flex h-dvh w-16 shrink-0 flex-col border-r bg-gradient-to-b max-md:hidden",
-        !isCollapsed && "xl:w-62",
+        "from-surface to-bg sticky top-0 z-30 flex h-dvh w-17 shrink-0 flex-col border-r bg-gradient-to-b max-md:hidden",
+        !isCollapsed && "xl:w-66",
       )}
     >
       <ScopeLink
         href={routes.overview}
         aria-label={t("home")}
-        className={cn(
-          "flex h-18 shrink-0 items-center gap-3 max-xl:justify-center",
-          isCollapsed ? "justify-center" : "xl:px-5",
-        )}
+        className="flex h-15 shrink-0 items-center gap-2.5 px-4"
       >
-        <BrandMark className="shadow-glow size-9 rounded-xl shadow-lg" />
-        <span className={cn("leading-tight", labelClass)}>
+        <BrandMark className="shadow-glow size-8.5 rounded-xl shadow-lg" />
+        <span className={cn("min-w-0 leading-tight", hiddenInRail(isCollapsed))}>
           <span className="font-display block text-xl whitespace-nowrap">Doctor Ali</span>
           <span className="text-2xs text-ink-3 block font-medium">{t("product")}</span>
         </span>
       </ScopeLink>
+      <SidebarToggle isCollapsed={isCollapsed} onToggle={toggleCollapsed} />
 
-      <nav
-        aria-label={t("label")}
-        className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-3 xl:px-2.5"
-      >
-        {NAV_GROUPS.map((group) => {
-          const groupItems = items.filter((item) => item.group === group);
-          if (groupItems.length === 0) return null;
-          return (
-            <div key={group} className="flex flex-col gap-0.5">
-              {group === "main" ? null : (
-                <div className={cn("text-2xs text-ink-3 px-3 pt-4.5 pb-1.5 font-semibold", labelClass)}>
-                  {t(`groups.${group}`)}
-                </div>
-              )}
-              {groupItems.map((item) => {
-                const isActive = item.route === activeRoute;
-                return (
-                  <ScopeLink
-                    key={item.route}
-                    href={routes[item.route]}
-                    title={t(`items.${item.route}`)}
-                    aria-current={isActive ? "page" : undefined}
-                    className={cn(
-                      "relative flex h-10 items-center gap-3 rounded-xl text-sm font-medium whitespace-nowrap max-xl:justify-center xl:h-9.5",
-                      isCollapsed ? "justify-center" : "xl:px-3",
-                      isActive ? "text-ink font-bold" : "text-ink-2 hover:bg-surface-3/60 hover:text-ink",
-                    )}
-                  >
-                    {/* faol belgi bo'limlar orasida «oqib» o'tadi */}
-                    {isActive ? (
-                      <motion.span
-                        aria-hidden
-                        layoutId="nav-active"
-                        transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                        className="from-accent/16 to-accent/3 ring-accent/22 absolute inset-0 rounded-xl bg-gradient-to-r ring-1 ring-inset"
-                      />
-                    ) : null}
-                    <item.icon aria-hidden className="relative size-4.5 shrink-0" strokeWidth={1.75} />
-                    <span className={cn("relative", labelClass)}>{t(`items.${item.route}`)}</span>
-                  </ScopeLink>
-                );
-              })}
-            </div>
-          );
-        })}
-      </nav>
+      <SidebarNav
+        allowedSections={allowedSections}
+        activeRoute={activeRoute}
+        isCollapsed={isCollapsed}
+        isRail={isRail}
+      />
 
-      <div
-        className={cn(
-          "flex shrink-0 items-center gap-2.5 border-t px-3 py-3.5 max-xl:justify-center xl:px-4.5",
-          isCollapsed && "justify-center",
-        )}
-      >
-        <span
-          aria-hidden
-          className="from-gold to-gold/50 text-accent-ink font-strong grid size-8.5 shrink-0 place-items-center rounded-full bg-gradient-to-br text-xs"
-        >
-          {initialsOf(userName)}
-        </span>
-        <div className={cn("min-w-0 leading-tight", labelClass)}>
-          <div className="truncate text-sm font-semibold">{userName}</div>
-          <div className="text-2xs text-ink-3 truncate">{userRole}</div>
-        </div>
-      </div>
+      <SidebarUser
+        userName={userName}
+        userRole={userRole}
+        isCollapsed={isCollapsed}
+        isRail={isRail}
+        onLogout={onLogout}
+      />
     </aside>
   );
 };
