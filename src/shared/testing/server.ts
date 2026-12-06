@@ -33,11 +33,14 @@ const answer =
     return HttpResponse.json(response.json as Record<string, unknown>, { status: response.status });
   };
 
-/** Testlarda `/api/owner/*` va `/api/sklad/*` — ilovadagi namuna rejimi bilan bir xil javob beradi. */
+/** Testlarda `/api/owner/*`, `/api/sklad/*`, `/api/academy/*` — namuna rejimi bilan bir xil javob beradi. */
 export const server = setupServer(
   http.all("*/api/owner/*", answer("/api/owner/", "")),
   // sklad API namunalari `sklad-api/` nomi ostida (`demo-backend.server.ts` bilan bir xil)
   http.all("*/api/sklad/*", answer("/api/sklad/", "sklad-api/")),
+  // «Qo'llanma» o'qish yo'llari `academy-api/` ostida; bosh sahifa — yo'lsiz ildiz
+  http.all("*/api/academy/", answer("/api/academy/", "academy-api/")),
+  http.all("*/api/academy/*", answer("/api/academy/", "academy-api/")),
 );
 
 /** Ekran testlari boshida chaqiriladi: serverni yoqadi va har testdan keyin tozalaydi. */
@@ -48,8 +51,13 @@ export const useMockApi = (): void => {
 };
 
 /** Bitta test uchun endpointni xato bilan almashtiradi (xato holatini tekshirish). */
-export const failNext = (pathPattern: string, status = 500, code = "server_error"): void => {
+export const failNext = (
+  pathPattern: string,
+  status = 500,
+  code = "server_error",
+  prefix: "/api/owner/" | "/api/academy/" = "/api/owner/",
+): void => {
   server.use(
-    http.get(`*/api/owner/${pathPattern}`, () => HttpResponse.json({ code, detail: code }, { status })),
+    http.get(`*${prefix}${pathPattern}`, () => HttpResponse.json({ code, detail: code }, { status })),
   );
 };

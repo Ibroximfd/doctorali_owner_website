@@ -31,7 +31,11 @@ describe("backend contract registry", () => {
 
   it("the sample backend passes the whole contract, including custom range and several filials", async () => {
     const results = await checkAll(mockFetcher, EDGE_SCOPES);
-    const failed = results.filter((result) => result.outcome !== "ok");
+    // faqat amal davomida bor yozuv (yuklash sessiyasi) — `id` yo'q, ataylab o'tkazib yuboriladi
+    const transient = new Set(CONTRACT_ENDPOINTS.filter((endpoint) => endpoint.transient).map((e) => e.path));
+    const failed = results.filter(
+      (result) => result.outcome !== "ok" && !(result.outcome === "skipped" && transient.has(result.path)),
+    );
 
     expect(failed).toEqual([]);
     expect(results.length).toBeGreaterThan(CONTRACT_ENDPOINTS.length * 2);

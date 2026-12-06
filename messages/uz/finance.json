@@ -6,6 +6,8 @@
     "revenue": "Tushum",
     "addresses": "{count} ta manzil yetkazildi",
     "handed": "Filiallarga topshirildi",
+    "kassa": "Kassaga topshirildi",
+    "kassaNote": "Bosh kuryerlardan logist Kassasiga («Oldim»)",
     "atChiefs": "Bosh kuryerlarda",
     "atCouriers": "Kuryerlarda",
     "share": "tushumning {value} i",
@@ -17,7 +19,8 @@
     "filial": "Filial",
     "revenue": "Tushum",
     "where": "Qayerda",
-    "whereLabel": "{name}: pul qayerda"
+    "whereLabel": "{name}: pul qayerda",
+    "kassa": "Kassaga topshirilgan"
   },
   "fee": {
     "title": "Bosh kuryer haqi",
@@ -53,6 +56,9 @@
     "description": "Har bosh kuryer har filial bilan alohida hisoblashadi; haqini puldan ushlab qolmaydi",
     "chief": "Bosh kuryer",
     "sklad": "{name} skladi",
+    "kassaTitle": "Sotuv jadvali va Kassa — har bosh kuryer bo'yicha jami",
+    "sheetCashAccepted": "Sotuv jadvalida qabul",
+    "kassaHandedOver": "Kassaga topshirgan",
     "filial": "Filial",
     "addresses": "Manzil",
     "collected": "Yig'ildi",

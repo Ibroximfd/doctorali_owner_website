@@ -9,6 +9,21 @@
 import type { z } from "zod";
 
 import {
+  academyHomeSchema,
+  lessonDetailSchema,
+  lessonListSchema,
+} from "@/features/academy/model/academy.schema";
+import {
+  manageLessonListSchema,
+  manageLessonSchema,
+  manageSectionListSchema,
+  mediaListSchema,
+  mediaSchema,
+  reportSchema,
+  storageSchema,
+  uploadStatusSchema,
+} from "@/features/academy/model/manage.schema";
+import {
   aiChatsSchema,
   aiMessagesPageSchema,
   aiStatusSchema,
@@ -69,6 +84,11 @@ export type ContractEndpoint = {
   /** Bir nechta qiymat bilan chaqiriladigan parametr (har biri alohida tekshiriladi). */
   variants?: Query[];
   idSource?: IdSource;
+  /**
+   * Yozuv faqat amal davomida bor (masalan, yuklash sessiyasi) — ro'yxati yo'q, `id` topilmaydi va
+   * tekshiruv ataylab o'tkazib yuboriladi.
+   */
+  transient?: boolean;
   note?: string;
 };
 
@@ -108,9 +128,28 @@ const idsUnder =
 /** Sklad API yo'llari ro'yxatda `sklad-api/` bilan (namuna bazadagi nom) — haqiqiy URL `/api/sklad/…`. */
 export const SKLAD_PREFIX = "sklad-api/";
 
+/** «Qo'llanma» o'qish yo'llari `academy-api/` bilan — haqiqiy URL `/api/academy/…` (194 §3). */
+export const ACADEMY_PREFIX = "academy-api/";
+
 /** Ro'yxatdagi yo'l → backend URL yo'li. */
-export const apiUrlOf = (path: string): string =>
-  path.startsWith(SKLAD_PREFIX) ? `/api/sklad/${path.slice(SKLAD_PREFIX.length)}` : `/api/owner/${path}`;
+export const apiUrlOf = (path: string): string => {
+  if (path.startsWith(SKLAD_PREFIX)) return `/api/sklad/${path.slice(SKLAD_PREFIX.length)}`;
+  if (path.startsWith(ACADEMY_PREFIX)) return `/api/academy/${path.slice(ACADEMY_PREFIX.length)}`;
+  return `/api/owner/${path}`;
+};
+
+/** Boshqaruv ro'yxatidagi darslarning video `id` lari (`media[]`, 194 §7). */
+const mediaIdsOfLessons = (json: unknown): string[] => {
+  const list: unknown = isRecord(json) && Array.isArray(json.results) ? json.results : json;
+  if (!Array.isArray(list)) return [];
+  return list
+    .flatMap((lesson: unknown) => (isRecord(lesson) && Array.isArray(lesson.media) ? lesson.media : []))
+    .flatMap((media: unknown) => {
+      const id = isRecord(media) ? media.id : undefined;
+      return typeof id === "number" ? [String(id)] : [];
+    })
+    .slice(0, DETAIL_SAMPLE_SIZE);
+};
 
 const SOURCE_VARIANTS: Query[] = [{}, { source: "app" }, { source: "operator" }];
 
@@ -334,6 +373,66 @@ export const CONTRACT_ENDPOINTS: readonly ContractEndpoint[] = [
     scoped: false,
     schema: messagesPageSchema,
     idSource: { path: "chats/", query: {}, pick: idsUnder("chats") },
+  },
+
+  /* ---------- Qo'llanma — o'qish (`/api/academy/*`, 194 §3) ---------- */
+  { section: "Qo'llanma", path: ACADEMY_PREFIX, shape: "plain", scoped: false, schema: academyHomeSchema },
+  {
+    section: "Qo'llanma",
+    path: `${ACADEMY_PREFIX}lessons/`,
+    shape: "plain",
+    scoped: false,
+    query: { limit: "500" },
+    schema: lessonListSchema,
+  },
+  {
+    section: "Qo'llanma",
+    path: `${ACADEMY_PREFIX}lessons/:id/`,
+    shape: "plain",
+    scoped: false,
+    schema: lessonDetailSchema,
+    idSource: { path: `${ACADEMY_PREFIX}lessons/`, query: { limit: "500" }, pick: firstId() },
+  },
+
+  /* ---------- Qo'llanma — boshqaruv (`/api/owner/academy/*`, 194 §7) ---------- */
+  { section: "Qo'llanma", path: "academy/sections/", shape: "plain", scoped: false, schema: manageSectionListSchema },
+  { section: "Qo'llanma", path: "academy/lessons/", shape: "plain", scoped: false, schema: manageLessonListSchema },
+  {
+    section: "Qo'llanma",
+    path: "academy/lessons/:id/",
+    shape: "plain",
+    scoped: false,
+    schema: manageLessonSchema,
+    idSource: { path: "academy/lessons/", query: {}, pick: firstId() },
+  },
+  {
+    section: "Qo'llanma",
+    path: "academy/lessons/:id/media/",
+    shape: "plain",
+    scoped: false,
+    schema: mediaListSchema,
+    idSource: { path: "academy/lessons/", query: {}, pick: firstId() },
+  },
+  {
+    section: "Qo'llanma",
+    path: "academy/media/:id/",
+    shape: "plain",
+    scoped: false,
+    schema: mediaSchema,
+    idSource: { path: "academy/lessons/", query: {}, pick: mediaIdsOfLessons },
+  },
+  { section: "Qo'llanma", path: "academy/report/", shape: "plain", scoped: false, schema: reportSchema },
+  { section: "Qo'llanma", path: "academy/storage/", shape: "plain", scoped: false, schema: storageSchema },
+  {
+    section: "Qo'llanma",
+    path: "academy/uploads/:id/",
+    shape: "plain",
+    scoped: false,
+    schema: uploadStatusSchema,
+    // yuklash sessiyasi faqat yuklash paytida bor — ro'yxati yo'q, tekshiruv o'tkazib yuboriladi
+    idSource: { path: "academy/storage/", query: {}, pick: () => [] },
+    transient: true,
+    note: "faqat yuklash davomida (194 §7.1)",
   },
 
   /* ---------- sozlamalar ---------- */

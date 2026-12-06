@@ -17,9 +17,19 @@ const BACKEND_TIMEOUT_MS = 9_000;
 export const AI_BACKEND_TIMEOUT_MS = 120_000;
 const AI_PATH = /^\/api\/owner\/ai\//;
 
-/** Yo'lga qarab kutish chegarasi: AI — 120 s, qolgan hamma narsa — 9 s. */
-export const timeoutFor = (path: string): number =>
-  AI_PATH.test(path) ? AI_BACKEND_TIMEOUT_MS : BACKEND_TIMEOUT_MS;
+/**
+ * «Qo'llanma» boshqaruvi (hujjat 194 §7): muqova (10 MB gacha) va subtitr fayli, butun ro'yxatni
+ * kiritish (`import/`) — 9 s ga sig'maydi. Video bo'laklari bu yerdan o'tmaydi (alohida oqimli yo'l).
+ */
+export const ACADEMY_BACKEND_TIMEOUT_MS = 60_000;
+const ACADEMY_MANAGE_PATH = /^\/api\/owner\/academy\//;
+
+/** Yo'lga qarab kutish chegarasi: AI — 120 s, «Qo'llanma» boshqaruvi — 60 s, qolgani — 9 s. */
+export const timeoutFor = (path: string): number => {
+  if (AI_PATH.test(path)) return AI_BACKEND_TIMEOUT_MS;
+  if (ACADEMY_MANAGE_PATH.test(path)) return ACADEMY_BACKEND_TIMEOUT_MS;
+  return BACKEND_TIMEOUT_MS;
+};
 
 /** Brauzer haqida backend audit jurnali va urinishlar cheklovi uchun bilishi kerak bo'lganlar. */
 export type ClientInfo = { ip: string | null; userAgent: string | null };

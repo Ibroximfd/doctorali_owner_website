@@ -5,13 +5,13 @@ import { motion, useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { useId } from "react";
 
-import { NAV_GROUPS, visibleNavItems, type NavGroupKey, type NavItem } from "@/shared/config/nav";
+import { NAV_GROUPS, visibleNavItems, type NavBadges, type NavGroupKey, type NavItem } from "@/shared/config/nav";
 import { routes, type PanelRouteKey } from "@/shared/config/routes";
 import { cn } from "@/shared/lib/cn";
 import { useUiStore } from "@/shared/stores/ui-store";
 
 import { ScopeLink } from "../scope-link";
-import { RailTip, hiddenInRail, srOnlyInRail } from "./sidebar-rail";
+import { RailTip, cornerInRail, hiddenInRail, srOnlyInRail } from "./sidebar-rail";
 
 /** Faol belgi bo'limlar orasida «oqib» o'tadi; harakat kamaytirilgan bo'lsa — darhol. */
 const ACTIVE_SPRING = { type: "spring", stiffness: 420, damping: 34 } as const;
@@ -28,10 +28,11 @@ type SidebarNavProps = RailState & {
   /** `me.sections`: bo'sh — barcha bo'limlar. */
   allowedSections: readonly string[];
   activeRoute: PanelRouteKey;
+  navBadges: NavBadges;
 };
 
 /** Yon paneldagi bo'limlar ro'yxati: guruhlar sarlavhasi bilan, relsda — faqat ikonlar. */
-export const SidebarNav = ({ allowedSections, activeRoute, isCollapsed, isRail }: SidebarNavProps) => {
+export const SidebarNav = ({ allowedSections, activeRoute, navBadges, isCollapsed, isRail }: SidebarNavProps) => {
   const t = useTranslations("nav");
   const items = visibleNavItems(allowedSections);
   const groups = NAV_GROUPS.map((group) => ({
@@ -50,6 +51,7 @@ export const SidebarNav = ({ allowedSections, activeRoute, isCollapsed, isRail }
           group={entry.group}
           items={entry.items}
           activeRoute={activeRoute}
+          navBadges={navBadges}
           isCollapsed={isCollapsed}
           isRail={isRail}
           hasDivider={index > 0}
@@ -63,11 +65,12 @@ type NavGroupProps = RailState & {
   group: NavGroupKey;
   items: readonly NavItem[];
   activeRoute: PanelRouteKey;
+  navBadges: NavBadges;
   /** Birinchisidan keyingi guruh relsda ingichka chiziq bilan ajraladi (sarlavha o'rniga). */
   hasDivider: boolean;
 };
 
-const NavGroup = ({ group, items, activeRoute, isCollapsed, isRail, hasDivider }: NavGroupProps) => {
+const NavGroup = ({ group, items, activeRoute, navBadges, isCollapsed, isRail, hasDivider }: NavGroupProps) => {
   const t = useTranslations("nav");
   const listId = useId();
   const isClosed = useUiStore((state) => state.collapsedNavGroups.includes(group));
@@ -105,6 +108,7 @@ const NavGroup = ({ group, items, activeRoute, isCollapsed, isRail, hasDivider }
                 key={item.route}
                 item={item}
                 isActive={item.route === activeRoute}
+                badge={navBadges[item.route] ?? 0}
                 isCollapsed={isCollapsed}
                 isRail={isRail}
               />
@@ -115,16 +119,17 @@ const NavGroup = ({ group, items, activeRoute, isCollapsed, isRail, hasDivider }
   );
 };
 
-type NavLinkProps = RailState & { item: NavItem; isActive: boolean };
+type NavLinkProps = RailState & { item: NavItem; isActive: boolean; badge: number };
 
 /**
  * Bitta bo'lim havolasi. Ikon ikkala holatda ham bir joyda turadi (chetdan bir xil masofa) —
  * yig'ish/ochishda sakramaydi; relsda yorliq ko'zdan yashirinadi va maslahatda chiqadi.
  */
-const NavLink = ({ item, isActive, isCollapsed, isRail }: NavLinkProps) => {
+const NavLink = ({ item, isActive, badge, isCollapsed, isRail }: NavLinkProps) => {
   const t = useTranslations("nav");
   const reduce = useReducedMotion();
   const label = t(`items.${item.route}`);
+  const badgeLabel = badge > 0 ? t("newLessons", { count: badge }) : null;
 
   return (
     <RailTip label={label} isEnabled={isRail}>
@@ -150,6 +155,18 @@ const NavLink = ({ item, isActive, isCollapsed, isRail }: NavLinkProps) => {
           strokeWidth={1.75}
         />
         <span className={cn("min-w-0 flex-1 truncate", srOnlyInRail(isCollapsed))}>{label}</span>
+        {badgeLabel ? (
+          <span
+            title={badgeLabel}
+            className={cn(
+              "bg-accent text-accent-ink text-2xs inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 font-semibold tabular-nums",
+              cornerInRail(isCollapsed),
+            )}
+          >
+            <span aria-hidden>{badge}</span>
+            <span className="sr-only">{badgeLabel}</span>
+          </span>
+        ) : null}
       </ScopeLink>
     </RailTip>
   );

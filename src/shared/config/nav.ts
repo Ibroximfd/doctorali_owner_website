@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Building2,
   ChartColumnBig,
   LayoutDashboard,
@@ -46,10 +47,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { route: "districts", icon: MapPinned, group: "main", sections: ["logistics"] },
   { route: "chats", icon: MessagesSquare, group: "control", sections: ["structure"] },
   { route: "ai", icon: AiIcon, group: "control" },
+  // hujjat 184 §2: «Yordamchi» guruhida «Sozlamalar» dan oldin; `me.sections` kaliti ham `academy`
+  { route: "academy", icon: BookOpen, group: "control" },
   { route: "settings", icon: SlidersHorizontal, group: "control" },
 ];
 
 export const NAV_GROUPS: readonly NavGroupKey[] = ["main", "control"];
+
+/** Menyu bandidagi son (server bergan, 0 — chizilmaydi). */
+export type NavBadges = Partial<Record<PanelRouteKey, number>>;
 
 /** Telefonda pastki tab-bar; qolganlari "Yana" varag'ida. */
 export const TAB_ROUTES: readonly PanelRouteKey[] = ["overview", "filials", "finance", "warehouse"];

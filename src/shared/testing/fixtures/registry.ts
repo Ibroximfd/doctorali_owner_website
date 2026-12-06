@@ -1,4 +1,5 @@
 import { buildContext } from "./engine";
+import { academyHandlers } from "./handlers/academy";
 import { aiHandlers } from "./handlers/ai";
 import { analyticsHandlers } from "./handlers/analytics";
 import { appHandlers } from "./handlers/app";
@@ -37,6 +38,7 @@ const HANDLERS: readonly MockHandler[] = [
   ...districtChangesHandlers,
   ...chatsHandlers,
   ...settingsHandlers,
+  ...academyHandlers,
 ];
 
 const segmentsOf = (path: string): string[] => path.split("/").filter((segment) => segment !== "");

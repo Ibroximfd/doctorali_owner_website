@@ -50,13 +50,24 @@ const finance = (ctx: MockContext) => {
   const perFilial = filials.map((filial) => {
     const chiefs = chiefMoney(ctx, filial.id);
     // pul zanjiri manbaga bo'linmaydi (backend B-12): kuryerda · bosh kuryerda · topshirildi — hammasi
-    const chain = totalsOf(chiefMoney(ctx, filial.id, "all"), CHAIN_KEYS);
-    return { filial, chiefs, money: { ...totalsOf(chiefs, MONEY_KEYS), ...chain } };
+    const chainRows = chiefMoney(ctx, filial.id, "all");
+    const chain = totalsOf(chainRows, CHAIN_KEYS);
+    return { filial, chiefs, chainRows, money: { ...totalsOf(chiefs, MONEY_KEYS), ...chain } };
   });
   const totals = totalsOf(
     perFilial.map((row) => row.money),
     MONEY_KEYS,
   );
+  /**
+   * Kassa zanjiri (197 B4) bosh kuryer darajasida. Namunada bosh kuryerdan bitta topshirish oqimi
+   * bor (`handed`) — Kassaga topshirilgan pul shu; sotuv jadvalida qabul — kuryerdan chiqqan pul
+   * (bosh kuryerda + topshirilgan).
+   */
+  const chiefChain = (skladId: number) =>
+    totalsOf(
+      perFilial.flatMap(({ chainRows }) => chainRows.filter((row) => row.skladId === skladId)),
+      CHAIN_KEYS,
+    );
 
   const regions = new Map<string, { sold: number; delivered: number; cancelled: number }>();
   for (const filial of filials) {
@@ -83,6 +94,7 @@ const finance = (ctx: MockContext) => {
       at_couriers: totals.atCouriers,
       at_chiefs: totals.atChief,
       handed: totals.handed,
+      kassa_handed_over: totals.handed,
       addresses: totals.addresses,
       chief_fee: totals.fee,
       chief_fee_paid: null,
@@ -97,29 +109,35 @@ const finance = (ctx: MockContext) => {
       at_couriers: money.atCouriers,
       at_chiefs: money.atChief,
       handed: money.handed,
+      kassa_handed_over: money.handed,
       addresses: money.addresses,
       chief_fee: money.fee,
       chief_fee_paid: null,
     })),
-    chiefs: SKLADS.map((sklad) => ({
-      sklad_id: sklad.id,
-      sklad_name: sklad.name,
-      chief_name: sklad.chief.full_name,
-      regions: [...sklad.regions],
-      by_filial: perFilial.map(({ filial, chiefs }) => {
-        const row = chiefs.find((item) => item.skladId === sklad.id);
-        return {
-          filial_id: filial.id,
-          filial_code: codeOf(filial),
-          addresses: row?.addresses ?? 0,
-          fee: row?.fee ?? 0,
-          fee_paid: null,
-          collected: row?.revenue ?? 0,
-          handed: row?.handed ?? 0,
-          pending: (row?.atChief ?? 0) + (row?.atCouriers ?? 0),
-        };
-      }),
-    })),
+    chiefs: SKLADS.map((sklad) => {
+      const chain = chiefChain(sklad.id);
+      return {
+        sklad_id: sklad.id,
+        sklad_name: sklad.name,
+        chief_name: sklad.chief.full_name,
+        regions: [...sklad.regions],
+        sheet_cash_accepted: chain.atChief + chain.handed,
+        kassa_handed_over: chain.handed,
+        by_filial: perFilial.map(({ filial, chiefs }) => {
+          const row = chiefs.find((item) => item.skladId === sklad.id);
+          return {
+            filial_id: filial.id,
+            filial_code: codeOf(filial),
+            addresses: row?.addresses ?? 0,
+            fee: row?.fee ?? 0,
+            fee_paid: null,
+            collected: row?.revenue ?? 0,
+            handed: row?.handed ?? 0,
+            pending: (row?.atChief ?? 0) + (row?.atCouriers ?? 0),
+          };
+        }),
+      };
+    }),
     handovers: handovers(
       ctx,
       filials.map((filial) => filial.id),

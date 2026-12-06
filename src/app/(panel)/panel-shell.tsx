@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, type ReactNode } from "react";
 
+import { useAcademyLive, useAcademyUnseenCount } from "@/features/academy/hooks/use-academy";
 import { useLogout, useMeQuery } from "@/features/auth/hooks/use-auth";
 import { isRouteAllowed, visibleNavItems } from "@/shared/config/nav";
 import { routeKeyOf, routes } from "@/shared/config/routes";
@@ -26,6 +27,9 @@ export const PanelShell = ({ children }: { children: ReactNode }) => {
   useEffect(() => setCanAct(!isViewer), [isViewer, setCanAct]);
 
   useLiveChannel();
+  useAcademyLive();
+  // «Qo'llanma» yonidagi son — yangi darslar (hujjat 184 §2), bo'lim ochiq bo'lsagina so'raladi
+  const unseenLessons = useAcademyUnseenCount(me !== undefined && isRouteAllowed("academy", allowedSections));
   // Saytda harakatsizlik uchun chiqarilmaydi: boshliq qarori — bir marta kirgach sessiya eslab
   // qolinadi (refresh 14 kun, har kirishda yangilanadi).
 
@@ -35,6 +39,7 @@ export const PanelShell = ({ children }: { children: ReactNode }) => {
       userRole={t(me?.role === "owner_viewer" ? "roles.viewer" : "roles.owner")}
       onLogout={() => logout.mutate()}
       allowedSections={allowedSections}
+      navBadges={{ academy: unseenLessons }}
     >
       {children}
     </AppShell>

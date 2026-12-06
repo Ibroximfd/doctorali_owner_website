@@ -1,6 +1,6 @@
 import { seqStep } from "@/shared/config/chart-palette";
 
-import type { ChiefAccount, Handover, HandoverStatus, RegionMoney } from "./finance.schema";
+import type { ChiefAccount, FinanceFilial, Handover, HandoverStatus, RegionMoney } from "./finance.schema";
 
 /** Bosh kuryerga hali to'lanmagan haq; to'langani noma'lum bo'lsa — `null`. */
 export const feeDue = (row: { chiefFee: number; chiefFeePaid: number | null }): number | null =>
@@ -28,6 +28,16 @@ export const chiefRows = (chiefs: readonly ChiefAccount[]): ChiefRow[] =>
       pendingPct: row.collected > 0 ? (row.pending / row.collected) * 100 : 0,
     })),
   );
+
+/**
+ * Kassa zanjiri (197 B4) serverdan kelganmi: eski backendda maydonlar yo'q (`null`) — ustun va blok
+ * chizilmaydi, «0» deb ko'rsatilmaydi.
+ */
+export const hasFilialKassa = (filials: readonly FinanceFilial[]): boolean =>
+  filials.some((row) => row.kassaHandedOver !== null);
+
+export const hasChiefKassa = (chiefs: readonly ChiefAccount[]): boolean =>
+  chiefs.some((chief) => chief.sheetCashAccepted !== null || chief.kassaHandedOver !== null);
 
 /** Xarita: har viloyat puli 6 qadamli ketma-ket shkalaga (eng kattasiga nisbatan). Puli yo'q — `null`. */
 export const regionSteps = (regions: readonly RegionMoney[]): Map<string, number | null> => {

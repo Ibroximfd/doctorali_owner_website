@@ -3,7 +3,14 @@ import { describe, expect, it } from "vitest";
 import { parseEnvelope } from "@/shared/lib/envelope";
 import { SCOPE_CASES, mockGet } from "@/shared/testing/mock-api";
 
-import { chiefRows, feeDue, lastHandovers, regionSteps } from "./finance.rules";
+import {
+  chiefRows,
+  feeDue,
+  hasChiefKassa,
+  hasFilialKassa,
+  lastHandovers,
+  regionSteps,
+} from "./finance.rules";
 import { financeSchema } from "./finance.schema";
 
 const finance = (query: Record<string, string>) =>
@@ -81,6 +88,15 @@ describe("finance contract", () => {
 
   it("has all fourteen regions for the map", () => {
     expect(finance({ period: "30d" }).regions).toHaveLength(14);
+  });
+
+  it("sends the Kassa chain (197 B4) for totals, every filial and every chief courier", () => {
+    const data = finance({ period: "30d" });
+    expect(data.totals.kassaHandedOver).not.toBeNull();
+    expect(data.filials.every((row) => row.kassaHandedOver !== null)).toBe(true);
+    expect(
+      data.chiefs.every((chief) => chief.sheetCashAccepted !== null && chief.kassaHandedOver !== null),
+    ).toBe(true);
   });
 });
 
@@ -171,5 +187,45 @@ describe("finance v2 answer (B-18 / N-7)", () => {
 
   it("never shows a negative balance at chief couriers", () => {
     expect(live({ totals: { with_chiefs: "-44000" } }).totals.atChiefs).toBe(0);
+  });
+
+  it("197 B4: reads the Kassa chain as is, next to the unchanged handed_over", () => {
+    const data = live({
+      totals: { handed_over: "0", kassa_handed_over: "700000" },
+      by_filial: [
+        { filial: { id: 2, name: "Mehrigiyo Qo'qon" }, handed_over: "0", kassa_handed_over: "700000" },
+      ],
+      chiefs: [
+        {
+          seat_id: 61,
+          full_name: "Bosh kuryer",
+          sheet_cash_accepted: "900000",
+          kassa_handed_over: "700000",
+          by_filial: [],
+        },
+        { seat_id: 62, full_name: "Ikkinchi", sheet_cash_accepted: "50000", by_filial: [] },
+      ],
+    });
+    expect(data.totals).toMatchObject({ handed: 0, kassaHandedOver: 700_000 });
+    expect(data.filials[0]).toMatchObject({ handed: 0, kassaHandedOver: 700_000 });
+    expect(data.chiefs.map((chief) => [chief.sheetCashAccepted, chief.kassaHandedOver])).toEqual([
+      [900_000, 700_000],
+      [50_000, null],
+    ]);
+    expect(hasFilialKassa(data.filials)).toBe(true);
+    expect(hasChiefKassa(data.chiefs)).toBe(true);
+  });
+
+  it("197 B4: old backend without the Kassa keys — null (not 0), nothing to draw", () => {
+    const data = live({
+      totals: { handed_over: "900" },
+      by_filial: [{ filial: { id: 2, name: "Mehrigiyo Qo'qon" }, handed_over: "900" }],
+      chiefs: [{ seat_id: 61, full_name: "Bosh kuryer", by_filial: [] }],
+    });
+    expect(data.totals.kassaHandedOver).toBeNull();
+    expect(data.filials[0]?.kassaHandedOver).toBeNull();
+    expect(data.chiefs[0]).toMatchObject({ sheetCashAccepted: null, kassaHandedOver: null });
+    expect(hasFilialKassa(data.filials)).toBe(false);
+    expect(hasChiefKassa(data.chiefs)).toBe(false);
   });
 });

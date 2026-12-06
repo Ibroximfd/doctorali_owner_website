@@ -15,6 +15,12 @@ export const hiddenInRail = (isCollapsed: boolean): string => (isCollapsed ? "hi
 /** Relsda ko'zdan yashirin, lekin ekran o'quvchisi uchun qoladi (havola yoki tugma nomi). */
 export const srOnlyInRail = (isCollapsed: boolean): string => (isCollapsed ? "sr-only" : "max-xl:sr-only");
 
+/** Relsda menyu bandidagi son ikonning burchagiga chiqadi (yorliq yashirin bo'lganda ham ko'rinsin). */
+export const cornerInRail = (isCollapsed: boolean): string =>
+  isCollapsed
+    ? "absolute top-0.5 right-0.5 h-4 min-w-4 px-1"
+    : "max-xl:absolute max-xl:top-0.5 max-xl:right-0.5 max-xl:h-4 max-xl:min-w-4 max-xl:px-1";
+
 /** Relsdan yon tomonga ochiladigan maslahat va oyna panel chegarasidan tashqarida tursin (px). */
 export const RAIL_FLYOUT_OFFSET = 16;
 

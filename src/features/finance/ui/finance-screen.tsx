@@ -2,6 +2,7 @@
 
 import { AlertTriangle, CheckCircle2, Star } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useId } from "react";
 
 import { MONEY_LOCATION_BG } from "@/shared/config/chart-palette";
 import { useFormat } from "@/shared/hooks/use-format";
@@ -18,8 +19,16 @@ import { ListSkeleton, QueryState, StatRowSkeleton, TableSkeleton } from "@/shar
 import { useRegionName } from "@/shared/meta/use-region-name";
 
 import { useFinanceQuery } from "../hooks/use-finance";
-import { PENDING_ALERT_PCT, chiefRows, feeDue, lastHandovers, type ChiefRow } from "../model/finance.rules";
-import type { Finance, FinanceFilial, Handover } from "../model/finance.schema";
+import {
+  PENDING_ALERT_PCT,
+  chiefRows,
+  feeDue,
+  hasChiefKassa,
+  hasFilialKassa,
+  lastHandovers,
+  type ChiefRow,
+} from "../model/finance.rules";
+import type { ChiefAccount, Finance, FinanceFilial, Handover } from "../model/finance.schema";
 import { RegionsMapCard } from "./regions-map-card";
 
 /**
@@ -80,7 +89,10 @@ export const FinanceScreen = () => {
           <CardBody flush>
             <QueryState query={query} skeleton={<TableSkeleton rows={6} className="px-5" />}>
               {({ data }) => (
-                <ChiefsTable rows={chiefRows(data.chiefs)} feePaidTracked={data.feePaidTracked} />
+                <>
+                  <ChiefKassaTable chiefs={data.chiefs} />
+                  <ChiefsTable rows={chiefRows(data.chiefs)} feePaidTracked={data.feePaidTracked} />
+                </>
               )}
             </QueryState>
           </CardBody>
@@ -100,9 +112,11 @@ const MoneyKpis = ({ finance }: { finance: Finance }) => {
     source === "all"
       ? t("share", { value: formatPercent(totals.revenue > 0 ? (value / totals.revenue) * 100 : 0) })
       : t("chainAllSources");
+  // Kassa (197 B4) — uch bo'lakli zanjirdan tashqari alohida server soni: ulush hisoblanmaydi
+  const kassa = totals.kassaHandedOver;
 
   return (
-    <StatRow columns={4}>
+    <StatRow columns={kassa === null ? 4 : 5}>
       <StatTile
         label={t("revenue")}
         value={format.moneyCompact(totals.revenue)}
@@ -115,6 +129,14 @@ const MoneyKpis = ({ finance }: { finance: Finance }) => {
         unit={format.currency}
         note={share(totals.handed)}
       />
+      {kassa === null ? null : (
+        <StatTile
+          label={t("kassa")}
+          value={format.moneyCompact(kassa)}
+          unit={format.currency}
+          note={source === "all" ? t("kassaNote") : t("chainAllSources")}
+        />
+      )}
       <StatTile
         label={t("atChiefs")}
         value={format.moneyCompact(totals.atChiefs)}
@@ -142,11 +164,22 @@ const FilialName = ({ code, name, isMain }: { code: string; name: string; isMain
   );
 };
 
-/** Har filial puli: jami va uning qayerdaligi (bitta chiziqda uch bo'lak). */
+/**
+ * Har filial puli: jami va uning qayerdaligi (bitta chiziqda uch bo'lak). Kassaga topshirilgan
+ * (197 B4) — alohida ustun, server bergandagina.
+ */
 const FilialsMoneyTable = ({ rows }: { rows: readonly FinanceFilial[] }) => {
   const t = useTranslations("finance.filials");
   const tStep = useTranslations("finance.kpis");
   const format = useFormat();
+
+  const kassaColumn: Column<FinanceFilial> = {
+    id: "kassa",
+    header: t("kassa"),
+    numeric: true,
+    align: "right",
+    cell: (row) => (row.kassaHandedOver === null ? "—" : format.money(row.kassaHandedOver)),
+  };
 
   const columns: Column<FinanceFilial>[] = [
     {
@@ -180,6 +213,7 @@ const FilialsMoneyTable = ({ rows }: { rows: readonly FinanceFilial[] }) => {
         />
       ),
     },
+    ...(hasFilialKassa(rows) ? [kassaColumn] : []),
   ];
 
   return <DataTable columns={columns} rows={rows} rowKey={(row) => String(row.id)} />;
@@ -352,6 +386,63 @@ const ChiefFeeCell = ({ row, feePaidTracked }: { row: ChiefRow; feePaidTracked: 
   );
 };
 
+const ChiefName = ({ name, skladName }: { name: string; skladName: string }) => {
+  const t = useTranslations("finance.chiefs");
+  return (
+    <span>
+      <span className="font-semibold">{name}</span>
+      {skladName ? (
+        <span className="text-ink-3 ml-1.5 text-xs">{t("sklad", { name: skladName })}</span>
+      ) : null}
+    </span>
+  );
+};
+
+/**
+ * Bosh kuryer darajasidagi pul (197 B4): sotuv jadvalida kuryerlardan qabul qilingan va logist
+ * Kassasiga topshirilgan («Oldim»). Filialga bo'linmaydi — shuning uchun filial jadvalidan alohida;
+ * server bermasa (eski backend) blok yo'q, bitta maydon yo'q bo'lsa — «—».
+ */
+const ChiefKassaTable = ({ chiefs }: { chiefs: readonly ChiefAccount[] }) => {
+  const t = useTranslations("finance.chiefs");
+  const format = useFormat();
+  const titleId = useId();
+  if (!hasChiefKassa(chiefs)) return null;
+
+  const money = (value: number | null) => (value === null ? "—" : format.money(value));
+  const columns: Column<ChiefAccount>[] = [
+    {
+      id: "chief",
+      header: t("chief"),
+      primary: true,
+      cell: (row) => <ChiefName name={row.chiefName} skladName={row.skladName} />,
+    },
+    {
+      id: "sheet",
+      header: t("sheetCashAccepted"),
+      numeric: true,
+      align: "right",
+      cell: (row) => money(row.sheetCashAccepted),
+    },
+    {
+      id: "kassa",
+      header: t("kassaHandedOver"),
+      numeric: true,
+      align: "right",
+      cell: (row) => money(row.kassaHandedOver),
+    },
+  ];
+
+  return (
+    <section aria-labelledby={titleId} className="border-b pb-1.5">
+      <h3 id={titleId} className="text-ink-3 px-5.5 pt-1 text-xs font-semibold">
+        {t("kassaTitle")}
+      </h3>
+      <DataTable columns={columns} rows={chiefs} rowKey={(row) => String(row.skladId)} keepTableOnMobile />
+    </section>
+  );
+};
+
 /** Har bosh kuryer × har filial: yig'ilgan, topshirilgan, kutilayotgan pul, manzil va haq. */
 const ChiefsTable = ({ rows, feePaidTracked }: { rows: readonly ChiefRow[]; feePaidTracked: boolean }) => {
   const t = useTranslations("finance.chiefs");
@@ -362,14 +453,7 @@ const ChiefsTable = ({ rows, feePaidTracked }: { rows: readonly ChiefRow[]; feeP
       id: "chief",
       header: t("chief"),
       primary: true,
-      cell: (row) => (
-        <span>
-          <span className="font-semibold">{row.chiefName}</span>
-          {row.skladName ? (
-            <span className="text-ink-3 ml-1.5 text-xs">{t("sklad", { name: row.skladName })}</span>
-          ) : null}
-        </span>
-      ),
+      cell: (row) => <ChiefName name={row.chiefName} skladName={row.skladName} />,
     },
     {
       id: "filial",

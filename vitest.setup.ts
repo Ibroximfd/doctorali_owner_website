@@ -80,5 +80,7 @@ if (typeof window !== "undefined") {
   window.addEventListener = withoutSignal(window.addEventListener.bind(window));
 
   Element.prototype.scrollIntoView ??= () => {};
+  // jsdom da `scrollTo` yo'q (faqat «not implemented» deb yozadi)
+  window.scrollTo = () => {};
   Element.prototype.hasPointerCapture ??= () => false;
 }

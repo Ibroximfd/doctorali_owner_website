@@ -17,6 +17,9 @@ const OWNER_PREFIX = "/api/owner/";
 const SKLAD_PREFIX = "/api/sklad/";
 /** Namuna bazada sklad API yo'llari shu nom ostida (`handlers/sklad.ts`). */
 export const SKLAD_MOCK_PREFIX = "sklad-api/";
+const ACADEMY_PREFIX = "/api/academy/";
+/** «Qo'llanma» o'qish yo'llari namuna bazada (`handlers/academy.ts`). */
+export const ACADEMY_MOCK_PREFIX = "academy-api/";
 const DEMO_TOKENS = { access: "demo-access", refresh: "demo-refresh" } as const;
 
 /** Javob juda oniy bo'lsa skeleton "miltillaydi" — tabiiy, sezilmas kechikish. */
@@ -72,6 +75,8 @@ const route = (path: string, init: DemoInit, now: Date): Response => {
   }
   if (path.startsWith(SKLAD_PREFIX))
     return ownerRequest(`${SKLAD_MOCK_PREFIX}${path.slice(SKLAD_PREFIX.length)}`, init, now);
+  if (path.startsWith(ACADEMY_PREFIX))
+    return ownerRequest(`${ACADEMY_MOCK_PREFIX}${path.slice(ACADEMY_PREFIX.length)}`, init, now);
   if (!path.startsWith(OWNER_PREFIX)) return json({ code: "not_found", detail: "not_found" }, 404);
   return ownerRequest(path.slice(OWNER_PREFIX.length), init, now);
 };

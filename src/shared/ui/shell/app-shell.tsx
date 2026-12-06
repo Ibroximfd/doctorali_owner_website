@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { ROUTES_PERIOD_ONLY, ROUTES_WITHOUT_SCOPE, routeKeyOf } from "@/shared/config/routes";
+import type { NavBadges } from "@/shared/config/nav";
 import { useUiStore } from "@/shared/stores/ui-store";
 
 import { AmbientBackground } from "../ambient-background";
@@ -20,6 +21,8 @@ type AppShellProps = {
   onLogout: () => void;
   /** `me.sections` — bo'sh yoki berilmagan: barcha bo'limlar ochiq. */
   allowedSections?: readonly string[];
+  /** Menyudagi sonlar (masalan, «Qo'llanma» — yangi darslar); `app` qatlami beradi. */
+  navBadges?: NavBadges;
   children: ReactNode;
 };
 
@@ -28,7 +31,14 @@ type AppShellProps = {
  * yon panel o'rniga pastki tab-bar. Ma'lumotni o'zi yuklamaydi —
  * foydalanuvchi `app` qatlamidan beriladi.
  */
-export const AppShell = ({ userName, userRole, onLogout, allowedSections = [], children }: AppShellProps) => {
+export const AppShell = ({
+  userName,
+  userRole,
+  onLogout,
+  allowedSections = [],
+  navBadges = {},
+  children,
+}: AppShellProps) => {
   const activeRoute = routeKeyOf(usePathname());
   const [isSearchOpen, setSearchOpen] = useState(false);
   const hasScope = !ROUTES_WITHOUT_SCOPE.includes(activeRoute);
@@ -57,6 +67,7 @@ export const AppShell = ({ userName, userRole, onLogout, allowedSections = [], c
         userName={userName}
         userRole={userRole}
         allowedSections={allowedSections}
+        navBadges={navBadges}
         onLogout={onLogout}
       />
       <div className="flex min-w-0 flex-1 flex-col">

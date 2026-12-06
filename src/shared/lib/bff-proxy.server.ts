@@ -18,13 +18,14 @@ import {
 import { clearSession, readSession, writeSession } from "./session.server";
 
 /**
- * BFF: brauzer `/api/owner/…` yoki `/api/sklad/…` ga murojaat qiladi, bu yerda httpOnly
+ * BFF: brauzer `/api/owner/…`, `/api/sklad/…` yoki `/api/academy/…` ga murojaat qiladi, bu yerda httpOnly
  * cookie dagi token `Authorization: Bearer` ga aylanadi va so'rov backendning o'sha yo'liga
- * uzatiladi (owner tokeni `/api/sklad/*` ga ham o'tadi — v2 §2.10). Token muddati tugagan
+ * uzatiladi (owner tokeni `/api/sklad/*` ga ham o'tadi — v2 §2.10; `/api/academy/*` ga ham — hujjat 194 §10.1). Token muddati tugagan
  * bo'lsa bir marta yangilanib, so'rov qayta yuboriladi.
  */
 
-type RouteContext = { params: Promise<{ path: string[] }> };
+/** `path` yo'q — ixtiyoriy catch-all ildizi (`/api/academy/` — «Qo'llanma» bosh sahifasi). */
+type RouteContext = { params: Promise<{ path?: string[] }> };
 
 const SAFE_SEGMENT = /^[\w.~-]+$/;
 /** `.` va `..` — `fetch` ularni yo'lga aylantiradi va so'rov prefiksdan chiqib ketadi. */
@@ -64,17 +65,19 @@ const readBody = async (request: NextRequest): Promise<unknown> => {
   }
 };
 
-export const createProxy = (prefix: "/api/owner/" | "/api/sklad/") =>
+export type ProxyPrefix = "/api/owner/" | "/api/sklad/" | "/api/academy/";
+
+export const createProxy = (prefix: ProxyPrefix) =>
   async function handle(request: NextRequest, context: RouteContext): Promise<Response> {
-    const { path } = await context.params;
+    const { path = [] } = await context.params;
     if (!path.every((segment) => SAFE_SEGMENT.test(segment) && !DOT_SEGMENT.test(segment)))
       return errorResponse(400, "invalid_path");
 
     const session = await readSession();
     if (session.access === null && session.refresh === null) return errorResponse(401, "unauthorized");
 
-    // Django yo'llari `/` bilan tugaydi — Next uni `params` dan olib tashlaydi.
-    const relativePath = `${path.join("/")}/`;
+    // Django yo'llari `/` bilan tugaydi — Next uni `params` dan olib tashlaydi; ildiz — prefiksning o'zi.
+    const relativePath = path.length === 0 ? "" : `${path.join("/")}/`;
     const raw = isMultipart(request) && !serverEnv.isDemo ? await readRaw(request) : undefined;
     const body = raw ? undefined : await readBody(request);
 

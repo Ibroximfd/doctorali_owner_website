@@ -23,6 +23,11 @@ import {
  * `chiefs[].by_filial[]` da (filial va jami shulardan yig'iladi). Haq «to'landi» tizimda
  * kuzatilmaydi (`fee_paid: null`, `fee_paid_tracked: false`). `?source=` pul zanjiriga
  * qo'llanmaydi (backend qoidasi).
+ *
+ * Kassa zanjiri (197 B4; eski `handed_over` ma'nosi o'zgarmadi): `kassa_handed_over` — bosh kuryer
+ * logist Kassasiga topshirgan pul (logist «Oldim»), filial va jami darajasida; bosh kuryer
+ * darajasida yana `sheet_cash_accepted` — sotuv jadvalida kuryerlardan qabul qilingan pul. Eski
+ * backend bermaydi — `null` (0 EMAS), ekran o'sha raqamni chizmaydi.
  */
 const MONEY_ALIASES = {
   at_couriers: ["with_couriers"],
@@ -46,6 +51,7 @@ const totalsSchema = aliases(
     addresses: num,
     chief_fee: num,
     chief_fee_paid: optNum,
+    kassa_handed_over: optNum,
     ...missingRate,
   }),
 );
@@ -67,6 +73,7 @@ const filialSchema = flattenRef(
         chief_fee: num,
         /** To'langan haq — jonli javobda yo'q (`null` → «—»). */
         chief_fee_paid: optNum,
+        kassa_handed_over: optNum,
         ...missingRate,
       }),
     ),
@@ -116,6 +123,9 @@ const chiefSchema = aliases(
     chief_name: str,
     regions: list(z.string()),
     by_filial: list(chiefFilialSchema),
+    /** Bosh kuryer darajasida — filialga bo'linmaydi (197 B4). */
+    sheet_cash_accepted: optNum,
+    kassa_handed_over: optNum,
   }),
 );
 

@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 
+import type { NavBadges } from "@/shared/config/nav";
 import { routes, type PanelRouteKey } from "@/shared/config/routes";
 import { useMediaQuery } from "@/shared/hooks/use-media-query";
 import { cn } from "@/shared/lib/cn";
@@ -78,6 +79,7 @@ const SidebarToggle = ({ isCollapsed, onToggle }: SidebarToggleProps) => {
 type SidebarProps = {
   /** `me.sections`: bo'sh — barcha bo'limlar. */
   allowedSections: readonly string[];
+  navBadges: NavBadges;
   activeRoute: PanelRouteKey;
   userName: string;
   userRole: string;
@@ -89,7 +91,14 @@ type SidebarProps = {
  * 768–1279px da doim rels; telefonda yashirin (o'rniga pastki tab-bar).
  * Yig'ilgan holat va yopilgan guruhlar `ui-store` da saqlanadi.
  */
-export const Sidebar = ({ activeRoute, userName, userRole, allowedSections, onLogout }: SidebarProps) => {
+export const Sidebar = ({
+  activeRoute,
+  userName,
+  userRole,
+  allowedSections,
+  navBadges,
+  onLogout,
+}: SidebarProps) => {
   const t = useTranslations("nav");
   const isCollapsed = useUiStore((state) => state.isSidebarCollapsed);
   const toggleCollapsed = useUiStore((state) => state.toggleSidebar);
@@ -120,6 +129,7 @@ export const Sidebar = ({ activeRoute, userName, userRole, allowedSections, onLo
 
       <SidebarNav
         allowedSections={allowedSections}
+        navBadges={navBadges}
         activeRoute={activeRoute}
         isCollapsed={isCollapsed}
         isRail={isRail}

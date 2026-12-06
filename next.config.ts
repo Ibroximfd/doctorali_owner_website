@@ -28,6 +28,14 @@ const originOf = (url: string | undefined): string => {
 };
 
 /**
+ * «Qo'llanma» videolari, muqova va subtitrlar backend (yoki CDN) dan to'g'ridan keladi
+ * (hujjat 194 §3.4): `ACADEMY_MEDIA_ORIGIN` berilsa — o'sha, aks holda backend manzili. Demo — yo'q.
+ */
+const ACADEMY_MEDIA_ORIGIN =
+  originOf(process.env.ACADEMY_MEDIA_ORIGIN) ||
+  (isDemoMode() ? "" : originOf(process.env.BACKEND_ORIGIN) || originOf(resolveServer().origin));
+
+/**
  * Qaysi manbalardan skript, ulanish va rasm yuklanishi mumkin. Next o'z inline
  * skriptlari va grafiklar inline uslublari uchun `unsafe-inline` kerak; begona
  * domen faqat Telegram SDK (`/tg`). Dev — HMR uchun `eval` va `ws:`.
@@ -35,9 +43,12 @@ const originOf = (url: string | undefined): string => {
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' https://telegram.org${isProduction ? "" : " 'unsafe-eval'"}`,
-  `connect-src 'self' ${originOf(process.env.NEXT_PUBLIC_WS_URL)}${isProduction ? "" : " ws: wss:"}`.trim(),
+  `connect-src 'self' ${originOf(process.env.NEXT_PUBLIC_WS_URL)} ${ACADEMY_MEDIA_ORIGIN}${isProduction ? "" : " ws: wss:"}`
+    .replace(/\s+/g, " ")
+    .trim(),
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  `img-src 'self' data: blob: ${ACADEMY_MEDIA_ORIGIN}`.trim(),
+  `media-src 'self' blob: ${ACADEMY_MEDIA_ORIGIN}`.trim(),
   "font-src 'self' data:",
   "frame-ancestors 'none'",
   "base-uri 'self'",

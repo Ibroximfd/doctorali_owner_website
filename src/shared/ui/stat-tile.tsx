@@ -52,14 +52,13 @@ export const StatTile = ({
   </div>
 );
 
-/** KPI qatori: telefonda 2, planshetda 3, desktopda 6 (yoki 4) ustun. */
-export const StatRow = ({ children, columns = 6 }: { children: ReactNode; columns?: 4 | 6 }) => (
-  <div
-    className={cn(
-      "mb-4 grid grid-cols-2 gap-2.5 md:gap-3",
-      columns === 6 ? "md:grid-cols-3 xl:grid-cols-6" : "xl:grid-cols-4",
-    )}
-  >
-    {children}
-  </div>
+const STAT_ROW_COLUMNS = {
+  4: "xl:grid-cols-4",
+  5: "md:grid-cols-3 xl:grid-cols-5",
+  6: "md:grid-cols-3 xl:grid-cols-6",
+} as const;
+
+/** KPI qatori: telefonda 2, planshetda 3, desktopda 6 (yoki 4 / 5) ustun. */
+export const StatRow = ({ children, columns = 6 }: { children: ReactNode; columns?: 4 | 5 | 6 }) => (
+  <div className={cn("mb-4 grid grid-cols-2 gap-2.5 md:gap-3", STAT_ROW_COLUMNS[columns])}>{children}</div>
 );

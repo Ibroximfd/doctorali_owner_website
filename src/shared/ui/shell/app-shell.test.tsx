@@ -60,11 +60,11 @@ describe("AppShell", () => {
     vi.restoreAllMocks();
   });
 
-  it("marks the current section among the twelve sections", async () => {
+  it("marks the current section among the thirteen sections", async () => {
     await renderShell();
 
     const nav = screen.getByRole("navigation", { name: "Bo'limlar" });
-    expect(within(nav).getAllByRole("link")).toHaveLength(12);
+    expect(within(nav).getAllByRole("link")).toHaveLength(13);
     expect(within(nav).getByRole("link", { name: /Analitika/ })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: /Umumiy/ })).not.toHaveAttribute("aria-current");
     expect(screen.getByText("kontent")).toBeInTheDocument();
@@ -130,7 +130,7 @@ describe("AppShell", () => {
     // Tugma almashmaydi — o'sha element, faqat yozuvi o'zgaradi.
     expect(toggle).toHaveAccessibleName("Menyuni ochish");
     expect(within(screen.getByRole("navigation", { name: "Bo'limlar" })).getAllByRole("link")).toHaveLength(
-      12,
+      13,
     );
 
     await userEvent.click(toggle);
@@ -196,7 +196,7 @@ describe("AppShell", () => {
     expect(within(nav).getAllByRole("link")).toHaveLength(9);
 
     await userEvent.click(header);
-    expect(within(nav).getAllByRole("link")).toHaveLength(12);
+    expect(within(nav).getAllByRole("link")).toHaveLength(13);
   });
 
   it("shows every section in the rail even if a group was folded on the wide screen", async () => {
@@ -206,7 +206,7 @@ describe("AppShell", () => {
     await renderShell();
 
     const nav = screen.getByRole("navigation", { name: "Bo'limlar" });
-    expect(within(nav).getAllByRole("link")).toHaveLength(12);
+    expect(within(nav).getAllByRole("link")).toHaveLength(13);
   });
 
   it("names a section in a tooltip on focus only while the rail hides the labels", async () => {

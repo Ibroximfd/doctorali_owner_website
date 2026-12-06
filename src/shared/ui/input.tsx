@@ -20,6 +20,11 @@ export const Select = ({ className, ...props }: ComponentProps<"select">) => (
   <select className={cn(control, "pr-8", className)} {...props} />
 );
 
+/** Ko'p qatorli matn — `Input` bilan bir xil chegara va fokus. */
+export const Textarea = ({ className, ...props }: ComponentProps<"textarea">) => (
+  <textarea className={cn(control, "h-auto min-h-20 resize-y py-2.5", className)} {...props} />
+);
+
 type FieldProps = {
   /** Input `id` si — `<label htmlFor>` va xato matni shu bilan bog'lanadi. */
   id: string;

@@ -16,10 +16,18 @@ export const LIVE_EVENT_TYPES = [
   // TZ 32 §C-1: rahbarlar bilan yozishma — faqat chat keshi yangilanadi (`live-bus`)
   "chat_message",
   "chat_read",
+  // hujjat 194 §8: «Qo'llanma» — video tayyor bo'ldi / yangi darslar chop etildi
+  "academy_media_status",
+  "academy_lessons_published",
 ] as const;
 
 /** Faqat o'z bo'limiga tegishli hodisalar: butun panel qayta so'ralmaydi. */
-export const SCOPED_EVENT_TYPES: readonly string[] = ["chat_message", "chat_read"];
+export const SCOPED_EVENT_TYPES: readonly string[] = [
+  "chat_message",
+  "chat_read",
+  "academy_media_status",
+  "academy_lessons_published",
+];
 
 export type LiveEvent = { type: string; payload: Record<string, unknown> };
 

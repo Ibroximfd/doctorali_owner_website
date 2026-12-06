@@ -43,6 +43,11 @@
   --color-aurora-2: var(--aurora-2);
   --color-aurora-3: var(--aurora-3);
 
+  /* video pleyer (Qo'llanma) — ikki mavzuda ham qorong'i, video atrofi qora */
+  --color-player: var(--player);
+  --color-player-ink: var(--player-ink);
+  --color-player-ink-2: var(--player-ink-2);
+
   /* holat (semantik) — har doim ikon + matn bilan */
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
@@ -317,6 +322,10 @@
   --panel-top: #ffffff;
   --panel-bottom: #fbfcfb;
   --glow: rgb(23 105 74 / 0.18);
+  /* pleyer mavzu bilan almashmaydi — `.dark` da qayta yozilmaydi */
+  --player: #050806;
+  --player-ink: #f3f7f4;
+  --player-ink-2: #a9b6ae;
   color-scheme: light;
 }
 

@@ -12,10 +12,17 @@ export const routes = {
   warehouse: "/warehouse",
   districts: "/districts",
   ai: "/ai",
+  academy: "/academy",
   settings: "/settings",
 } as const;
 
 export type RouteKey = keyof typeof routes;
+
+/** Bo'lim ichidagi yo'llar (menyuda alohida band emas, sarlavha — bo'limniki). */
+export const subRoutes = {
+  /** «Qo'llanma» → «Boshqaruv» yorlig'i, faqat egasi (hujjat 184 §2). */
+  academyManage: "/academy/manage",
+} as const;
 export type PanelRouteKey = Exclude<RouteKey, "login">;
 
 /** Global filtr (davr · filial) ko'rsatilmaydigan sahifalar. */
@@ -24,6 +31,8 @@ export const ROUTES_WITHOUT_SCOPE: readonly PanelRouteKey[] = [
   "ai",
   "chats",
   "settings",
+  // «Qo'llanma» — video darslar, davr va filial ma'nosiz (hujjat 184 §2)
+  "academy",
   // o'z sana filtri bor (jurnal), global davr va filial ma'nosiz
   "districts",
 ];

@@ -19,6 +19,7 @@
     "districts": "Tumanlar tarixi",
     "chats": "Chatlar",
     "ai": "AI tahlil",
+    "academy": "Qo'llanma",
     "settings": "Sozlamalar"
   },
   "more": "Yana",
@@ -35,5 +36,6 @@
   "roles": {
     "owner": "Egasi",
     "viewer": "Kuzatuvchi · faqat ko'rish"
-  }
+  },
+  "newLessons": "{count, plural, other {# ta yangi dars}}"
 }

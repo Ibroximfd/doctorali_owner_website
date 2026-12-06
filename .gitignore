@@ -18,3 +18,6 @@ next-env.d.ts
 # shartnoma tekshiruvi sessiyasi (tokenlar)
 .contract-session.json
 backend-login-error.log
+
+# E2E sinov videolari (Qo'llanma yuklash sinovi) — repoga va prodga chiqmaydi
+/public/__e2e/

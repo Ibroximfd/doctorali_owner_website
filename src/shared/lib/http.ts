@@ -118,8 +118,11 @@ export const resetMissingEndpoints = (): void => missingUntil.clear();
 
 type Method = "post" | "put" | "patch" | "delete";
 
-/** So'rov sozlamasi: `timeoutMs` — shu so'rov uchun alohida kutish chegarasi (AI POST lari). */
-export type SendOptions = { timeoutMs?: number };
+/**
+ * So'rov sozlamasi: `timeoutMs` — shu so'rov uchun alohida kutish chegarasi (AI POST lari);
+ * `keepalive` — sahifa yopilayotganda ham yetib borsin (Qo'llanma jarayonining oxirgi xabari).
+ */
+export type SendOptions = { timeoutMs?: number; keepalive?: boolean };
 
 const sendTo = async (
   base: string,
@@ -133,6 +136,7 @@ const sendTo = async (
       method,
       json: body,
       timeout: options.timeoutMs ?? REQUEST_TIMEOUT_MS,
+      ...(options.keepalive ? { keepalive: true } : {}),
     });
     return response.status === 204 ? null : await response.json<unknown>();
   } catch (error) {
@@ -151,9 +155,12 @@ export const apiSend = (
  * Fayl bilan yuborish (`multipart/form-data`) — brauzer chegarani o'zi qo'yadi, BFF tanani
  * o'zgarishsiz uzatadi (masalan, chat xabari + ilova, TZ 32 §C-1).
  */
-export const apiSendForm = async (path: string, form: FormData): Promise<unknown> => {
+export const apiSendForm = async (path: string, form: FormData, options: SendOptions = {}): Promise<unknown> => {
   try {
-    const response = await clientFor("/api/owner/").post(path, { body: form });
+    const response = await clientFor("/api/owner/").post(path, {
+      body: form,
+      timeout: options.timeoutMs ?? REQUEST_TIMEOUT_MS,
+    });
     return response.status === 204 ? null : await response.json<unknown>();
   } catch (error) {
     throw await translate(error);
@@ -162,6 +169,38 @@ export const apiSendForm = async (path: string, form: FormData): Promise<unknown
 
 export const skladSend = (method: Method, path: string, body?: unknown): Promise<unknown> =>
   sendTo("/api/sklad/", method, path, body);
+
+/**
+ * «Qo'llanma» o'qish yo'li (`/api/academy/…`, hujjat 194 §3) — owner tokeni bilan, BFF orqali.
+ * `path` — `/api/academy/` ga nisbatan: bosh sahifa `""`, ro'yxat `lessons/`.
+ */
+export const academyGet = (path: string, params?: QueryParams): Promise<unknown> =>
+  getFrom("/api/academy/", path, params);
+
+export const academySend = (method: Method, path: string, body?: unknown, options?: SendOptions): Promise<unknown> =>
+  sendTo("/api/academy/", method, path, body, options);
+
+/**
+ * Ikkilik tana (video bo'lagi, 194 §7.1) — `application/octet-stream`, qo'shimcha sarlavhalar
+ * bilan (`Content-Range`). Bo'lak 8 MB gacha: sekin internetda 10 s yetmaydi — chegara alohida.
+ */
+export const apiPutBytes = async (
+  path: string,
+  body: Blob,
+  headers: Record<string, string>,
+  timeoutMs: number,
+): Promise<unknown> => {
+  try {
+    const response = await clientFor("/api/owner/").put(path, {
+      body,
+      headers: { "content-type": "application/octet-stream", ...headers },
+      timeout: timeoutMs,
+    });
+    return response.status === 204 ? null : await response.json<unknown>();
+  } catch (error) {
+    throw await translate(error);
+  }
+};
 
 /** Kirish/chiqish yo'llari (`/api/auth/…`) — sessiya cookie sini BFF boshqaradi. */
 export const authSend = async (path: string, body?: unknown): Promise<unknown> => {

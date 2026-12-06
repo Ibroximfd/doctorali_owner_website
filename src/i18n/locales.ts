@@ -24,6 +24,7 @@ export const MESSAGE_NAMESPACES = [
   "districts",
   "chats",
   "ai",
+  "academy",
   "settings",
 ] as const;
 export type MessageNamespace = (typeof MESSAGE_NAMESPACES)[number];
