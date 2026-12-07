@@ -13,6 +13,19 @@
     "share": "tushumning {value} i",
     "chainAllSources": "Pul zanjiri manbaga bo'linmaydi — hamma zakazlar"
   },
+  "chiefDebt": {
+    "title": "Bosh kuryerlardagi qarz — logistikalar bo'yicha",
+    "description": "Logist Kassasi bilan bir manba · {date} holatiga",
+    "descriptionSplit": "Logist Kassasi bilan bir manba · {date} holatiga · logistikalar {from} dan alohida",
+    "logistics": "Logistika",
+    "opening": "Davr boshida qarz",
+    "due": "Sotuv summasi",
+    "dueTotal": "Topshirilishi kerak",
+    "handed": "Topshirdi",
+    "closing": "Qarz",
+    "total": "Jami",
+    "empty": "Bu davrda logistikalar bo'yicha yozuv yo'q"
+  },
   "filials": {
     "title": "Filiallar bo'yicha",
     "description": "Har filial puli va uning qayerdaligi",
@@ -59,6 +72,7 @@
     "kassaTitle": "Sotuv jadvali va Kassa — har bosh kuryer bo'yicha jami",
     "sheetCashAccepted": "Sotuv jadvalida qabul",
     "kassaHandedOver": "Kassaga topshirgan",
+    "outstanding": "Qarz",
     "filial": "Filial",
     "addresses": "Manzil",
     "collected": "Yig'ildi",

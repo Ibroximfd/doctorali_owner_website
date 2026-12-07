@@ -13,6 +13,7 @@ import {
   withDefaults,
   withFilialCode,
 } from "@/shared/lib/lenient";
+import { chiefDebtSchema, logisticsDebtList } from "@/shared/lib/logistics-debt";
 
 /**
  * «Moliya» — `GET /api/owner/finance/v2/` (B-12, B-18 / N-7). Jonli javob (2026-10-31): `totals`
@@ -126,6 +127,10 @@ const chiefSchema = aliases(
     /** Bosh kuryer darajasida — filialga bo'linmaydi (197 B4). */
     sheet_cash_accepted: optNum,
     kassa_handed_over: optNum,
+    /** Qoldiq qarz — logist Kassasi bilan bir manbadan (javob 208 F6); eski backend — `null`. */
+    outstanding: optNum,
+    /** O'sha qarz logistikalar bo'yicha; server bermasa — bo'sh. */
+    by_logistics: logisticsDebtList,
   }),
 );
 
@@ -254,6 +259,8 @@ export const financeSchema = z.preprocess(
        */
       fee_paid_tracked: z.boolean().default(false),
       totals: z.preprocess((raw) => raw ?? {}, totalsSchema),
+      /** Bosh kuryerlar qarzi logistikalar bo'yicha (javob 208 F6); kesimdan oldingi davr — `null`. */
+      chief_debt: chiefDebtSchema,
       filials: list(filialSchema),
       chiefs: list(chiefSchema),
       handovers: list(handoverSchema),
@@ -266,4 +273,5 @@ export type Finance = Camelized<z.infer<typeof financeSchema>>;
 export type FinanceFilial = Finance["filials"][number];
 export type ChiefAccount = Finance["chiefs"][number];
 export type Handover = Finance["handovers"][number];
+export type ChiefDebt = NonNullable<Finance["chiefDebt"]>;
 export type RegionMoney = Finance["regions"][number];

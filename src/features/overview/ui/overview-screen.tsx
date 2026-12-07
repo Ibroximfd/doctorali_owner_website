@@ -11,6 +11,7 @@ import { formatNumber, formatPercent } from "@/shared/lib/format";
 import { Card, CardBody, CardHeader } from "@/shared/ui/card";
 import { DataTable, type Column } from "@/shared/ui/data-table";
 import { Grid, span } from "@/shared/ui/grid";
+import { LogisticsSplit } from "@/shared/ui/logistics-split";
 import { MetricDelta } from "@/shared/ui/metric-delta";
 import { AnimatedNumber } from "@/shared/ui/motion/animated-number";
 import { EASE_OUT } from "@/shared/ui/motion/reveal";
@@ -126,6 +127,8 @@ const MoneyHero = ({ overview }: { overview: Overview }) => {
             colorClassName: MONEY_LOCATION_BG[step],
           }))}
         />
+        {/* javob 208 F6: «Bosh kuryerlarda» logistikalar bo'yicha — server soni, bo'sh bo'lsa chizilmaydi */}
+        <LogisticsSplit className="mt-3" label={t("atChiefsByLogistics")} items={money.byLogistics} />
       </div>
     </motion.section>
   );

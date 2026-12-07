@@ -37,7 +37,10 @@ export const hasFilialKassa = (filials: readonly FinanceFilial[]): boolean =>
   filials.some((row) => row.kassaHandedOver !== null);
 
 export const hasChiefKassa = (chiefs: readonly ChiefAccount[]): boolean =>
-  chiefs.some((chief) => chief.sheetCashAccepted !== null || chief.kassaHandedOver !== null);
+  chiefs.some(
+    (chief) =>
+      chief.sheetCashAccepted !== null || chief.kassaHandedOver !== null || chief.outstanding !== null,
+  );
 
 /** Xarita: har viloyat puli 6 qadamli ketma-ket shkalaga (eng kattasiga nisbatan). Puli yo'q — `null`. */
 export const regionSteps = (regions: readonly RegionMoney[]): Map<string, number | null> => {

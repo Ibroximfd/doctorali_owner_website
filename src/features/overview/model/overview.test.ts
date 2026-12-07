@@ -91,6 +91,22 @@ describe("overview v2 comparison (B-17)", () => {
     expect(data.cancelRate.value).toBe(1.4);
   });
 
+  it("javob 208 F6: money_chain.by_logistics — server numbers; old backend — empty", () => {
+    const data = camelize(
+      overviewSchema.parse({
+        ...live,
+        money_chain: {
+          ...live.money_chain,
+          by_logistics: [{ logistics: { id: 2, name: "Mehrigiyo Qo'qon 1" }, closing_debt: "170000000" }],
+        },
+      }),
+    );
+    expect(data.money.byLogistics).toEqual([
+      { logistics: { id: 2, name: "Mehrigiyo Qo'qon 1" }, closingDebt: 170_000_000 },
+    ]);
+    expect(camelize(overviewSchema.parse(live)).money.byLogistics).toEqual([]);
+  });
+
   it("draws no change where delta_pct is null", () => {
     const data = camelize(overviewSchema.parse(live));
     expect(data.orders.inTransit).toMatchObject({ value: 6, previous: 0, deltaPct: null });

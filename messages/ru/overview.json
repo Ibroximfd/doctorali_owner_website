@@ -8,6 +8,7 @@
       "atChiefs": "У главных курьеров",
       "handed": "Сдано филиалам"
     },
+    "atChiefsByLogistics": "У главных курьеров — по логистикам",
     "previous": "В прошлом периоде {value}"
   },
   "orders": {

@@ -28,7 +28,7 @@ import {
   lastHandovers,
   type ChiefRow,
 } from "../model/finance.rules";
-import type { ChiefAccount, Finance, FinanceFilial, Handover } from "../model/finance.schema";
+import type { ChiefAccount, ChiefDebt, Finance, FinanceFilial, Handover } from "../model/finance.schema";
 import { RegionsMapCard } from "./regions-map-card";
 
 /**
@@ -43,7 +43,12 @@ export const FinanceScreen = () => {
   return (
     <>
       <QueryState query={query} skeleton={<StatRowSkeleton count={4} />}>
-        {({ data }) => <MoneyKpis finance={data} />}
+        {({ data }) => (
+          <>
+            <MoneyKpis finance={data} />
+            {data.chiefDebt === null ? null : <ChiefDebtCard debt={data.chiefDebt} />}
+          </>
+        )}
       </QueryState>
 
       <Grid>
@@ -153,7 +158,64 @@ const MoneyKpis = ({ finance }: { finance: Finance }) => {
   );
 };
 
-const FilialName = ({ code, name, isMain }: { code: string; name: string; isMain?: boolean }) => {
+type DebtChain = ChiefDebt["byLogistics"][number];
+
+/**
+ * «Bosh kuryerlarda» logistikalar bo'yicha (javob 208 F6): logist Kassasi bilan bir manba, ustunlar
+ * ham o'sha. Hamma raqam serverdan — «Jami» ham (`chief_debt.closing_debt`), panel qo'shmaydi.
+ */
+const ChiefDebtCard = ({ debt }: { debt: ChiefDebt }) => {
+  const t = useTranslations("finance.chiefDebt");
+  const format = useFormat();
+  const money = (pick: (row: DebtChain) => number) => (row: DebtChain) => format.money(pick(row));
+
+  const columns: Column<DebtChain>[] = [
+    {
+      id: "logistics",
+      header: t("logistics"),
+      primary: true,
+      cell: (row) => <span className="font-semibold">{row.logistics.name}</span>,
+      footer: t("total"),
+    },
+    { id: "opening", header: t("opening"), numeric: true, align: "right", cell: money((row) => row.openingDebt) },
+    { id: "due", header: t("due"), numeric: true, align: "right", cell: money((row) => row.dueAmount) },
+    { id: "dueTotal", header: t("dueTotal"), numeric: true, align: "right", cell: money((row) => row.dueTotal) },
+    { id: "handed", header: t("handed"), numeric: true, align: "right", cell: money((row) => row.handedOver) },
+    {
+      id: "closing",
+      header: t("closing"),
+      numeric: true,
+      align: "right",
+      cell: (row) => <span className="font-semibold">{format.money(row.closingDebt)}</span>,
+      footer: format.money(debt.closingDebt),
+    },
+  ];
+
+  return (
+    <Card className="mb-4">
+      <CardHeader
+        title={t("title")}
+        description={
+          debt.multiLogisticsFrom === null
+            ? t("description", { date: format.date(debt.date) })
+            : t("descriptionSplit", {
+                date: format.date(debt.date),
+                from: format.date(debt.multiLogisticsFrom),
+              })
+        }
+      />
+      <CardBody flush>
+        {debt.byLogistics.length === 0 ? (
+          <p className="text-ink-3 px-5.5 pb-4 text-sm">{t("empty")}</p>
+        ) : (
+          <DataTable columns={columns} rows={debt.byLogistics} rowKey={(row) => String(row.logistics.id)} />
+        )}
+      </CardBody>
+    </Card>
+  );
+};
+
+const FilialName =({ code, name, isMain }: { code: string; name: string; isMain?: boolean }) => {
   const t = useTranslations("finance");
   return (
     <span className="flex items-center gap-2">
@@ -431,6 +493,13 @@ const ChiefKassaTable = ({ chiefs }: { chiefs: readonly ChiefAccount[] }) => {
       align: "right",
       cell: (row) => money(row.kassaHandedOver),
     },
+    {
+      id: "outstanding",
+      header: t("outstanding"),
+      numeric: true,
+      align: "right",
+      cell: (row) => <ChiefDebtCell chief={row} />,
+    },
   ];
 
   return (
@@ -440,6 +509,26 @@ const ChiefKassaTable = ({ chiefs }: { chiefs: readonly ChiefAccount[] }) => {
       </h3>
       <DataTable columns={columns} rows={chiefs} rowKey={(row) => String(row.skladId)} keepTableOnMobile />
     </section>
+  );
+};
+
+/**
+ * Bosh kuryer qarzi (javob 208 F6, logist Kassasi bilan bir manba): server `outstanding`; bir nechta
+ * logistika bo'lsa — ostida har birining qarzi (`by_logistics`). Eski backend — «—».
+ */
+const ChiefDebtCell = ({ chief }: { chief: ChiefAccount }) => {
+  const format = useFormat();
+  const total = chief.outstanding === null ? "—" : format.money(chief.outstanding);
+  if (chief.byLogistics.length < 2) return total;
+  return (
+    <span className="inline-flex flex-col items-end gap-0.5">
+      {total}
+      {chief.byLogistics.map((row) => (
+        <span key={row.logistics.id} className="text-ink-3 text-2xs">
+          {row.logistics.name}: {format.money(row.closingDebt)}
+        </span>
+      ))}
+    </span>
   );
 };
 

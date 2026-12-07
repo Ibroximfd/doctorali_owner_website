@@ -14,6 +14,7 @@ import {
   withDefaults,
   withFilialCode,
 } from "@/shared/lib/lenient";
+import { logisticsDebtList } from "@/shared/lib/logistics-debt";
 
 /**
  * «Umumiy» — `GET /api/owner/overview/v2/` (B-11, B-17). Jonli javob (2026-10-31): `money_chain`
@@ -29,7 +30,13 @@ const moneySchema = aliases(
     at_chiefs: ["with_chiefs"],
     handed: ["handed_to_filials", "handed_over"],
   },
-  z.object({ at_couriers: balance, at_chiefs: balance, handed: balance }),
+  z.object({
+    at_couriers: balance,
+    at_chiefs: balance,
+    handed: balance,
+    /** «Bosh kuryerlarda» logistikalar bo'yicha (javob 208 F6); eski backend — bo'sh. */
+    by_logistics: logisticsDebtList,
+  }),
 );
 
 const filialSchema = withFilialCode(

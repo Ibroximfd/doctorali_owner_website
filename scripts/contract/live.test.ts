@@ -61,7 +61,8 @@ describe("live backend v2 answers (2026-10-31)", () => {
   it("overview/v2: money chain, orders, revenue summed from filials", () => {
     const { data, period } = parseFlexible(overviewSchema, body("owner/overview/v2/"));
     expect(period.label).toBe("30d");
-    expect(data.money).toEqual({ atCouriers: 4_654_910, atChiefs: 0, handed: 2_539_944 });
+    // yozib olingan javob 208 dan oldingi — `by_logistics` yo'q, bo'linish bo'sh
+    expect(data.money).toEqual({ atCouriers: 4_654_910, atChiefs: 0, handed: 2_539_944, byLogistics: [] });
     expect(data.orders.leads.value).toBe(10_224);
     expect(data.orders.cancelled.value).toBe(6);
     expect(data.conversion.value).toBe(0.1);

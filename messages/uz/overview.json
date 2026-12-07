@@ -8,6 +8,7 @@
       "atChiefs": "Bosh kuryerlarda",
       "handed": "Filiallarga topshirildi"
     },
+    "atChiefsByLogistics": "Bosh kuryerlarda — logistikalar bo'yicha",
     "previous": "Oldingi davrda {value}"
   },
   "orders": {

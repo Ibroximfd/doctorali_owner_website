@@ -229,3 +229,90 @@ describe("finance v2 answer (B-18 / N-7)", () => {
     expect(hasChiefKassa(data.chiefs)).toBe(false);
   });
 });
+
+describe("javob 208 F6 — chief debt by logistics", () => {
+  const live = (data: Record<string, unknown>) =>
+    parseEnvelope(financeSchema, {
+      period: { from: "2026-12-07", to: "2026-12-07", granularity: "day", label: "today" },
+      compare: null,
+      filials: [],
+      generated_at: "2026-12-07T00:00:00Z",
+      freshness: {},
+      data,
+    }).data;
+  const QOQON = { id: 2, name: "Mehrigiyo Qo'qon 1" };
+  const TOSHKENT = { id: 5, name: "Toshkent" };
+
+  it("reads chief_debt as the server sends it — total is not re-added", () => {
+    const data = live({
+      chief_debt: {
+        date: "2026-12-07",
+        multi_logistics_from: "2026-12-07",
+        closing_debt: "172227000",
+        by_logistics: [
+          {
+            logistics: QOQON,
+            opening_debt: "100000000",
+            due_amount: "80000000",
+            due_total: "180000000",
+            handed_over: "10000000",
+            closing_debt: "170000000",
+          },
+          {
+            logistics: TOSHKENT,
+            opening_debt: "0",
+            due_amount: "2227000",
+            due_total: "2227000",
+            handed_over: "0",
+            closing_debt: "2227000",
+          },
+        ],
+      },
+    });
+    expect(data.chiefDebt).toMatchObject({
+      date: "2026-12-07",
+      multiLogisticsFrom: "2026-12-07",
+      closingDebt: 172_227_000,
+    });
+    expect(data.chiefDebt?.byLogistics[0]).toEqual({
+      logistics: QOQON,
+      openingDebt: 100_000_000,
+      dueAmount: 80_000_000,
+      dueTotal: 180_000_000,
+      handedOver: 10_000_000,
+      closingDebt: 170_000_000,
+    });
+  });
+
+  it("chief rows carry outstanding and its split; the column shows even without the Kassa keys", () => {
+    const data = live({
+      chiefs: [
+        {
+          seat_id: 61,
+          full_name: "Bosh kuryer",
+          outstanding: "5000000",
+          by_logistics: [
+            { logistics: QOQON, closing_debt: "4000000" },
+            { logistics: TOSHKENT, closing_debt: "1000000" },
+          ],
+          by_filial: [],
+        },
+      ],
+    });
+    expect(data.chiefs[0]).toMatchObject({
+      outstanding: 5_000_000,
+      byLogistics: [
+        { logistics: QOQON, closingDebt: 4_000_000 },
+        { logistics: TOSHKENT, closingDebt: 1_000_000 },
+      ],
+    });
+    expect(hasChiefKassa(data.chiefs)).toBe(true);
+  });
+
+  it("period before the cut or old backend: chief_debt null, no outstanding, empty split", () => {
+    const data = live({ chief_debt: null, chiefs: [{ seat_id: 61, full_name: "Bosh kuryer", by_filial: [] }] });
+    expect(data.chiefDebt).toBeNull();
+    expect(live({}).chiefDebt).toBeNull();
+    expect(data.chiefs[0]).toMatchObject({ outstanding: null, byLogistics: [] });
+  });
+});
